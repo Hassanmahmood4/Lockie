@@ -36,10 +36,15 @@ final class LockScreenController {
     @ObservationIgnored private var controllers: [NSWindowController] = []
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
     @ObservationIgnored private var imageTimeout: Task<Void, Never>?
+    @ObservationIgnored private var windowTimeout: Task<Void, Never>?
 
     /// The full-screen image removes itself after this long, so the password
     /// field can never stay hidden.
     private let imageLifetime: Duration = .seconds(30)
+
+    /// The whole test view removes itself after this long, in case it blocks
+    /// typing into the password field.
+    private let windowLifetime: Duration = .seconds(90)
 
     init() {
         let center = DistributedNotificationCenter.default()
@@ -99,6 +104,11 @@ final class LockScreenController {
         }
         controller.window?.isReleasedWhenClosed = false
         controllers.append(controller)
+        windowTimeout = Task { [weak self, windowLifetime] in
+            try? await Task.sleep(for: windowLifetime)
+            guard !Task.isCancelled else { return }
+            self?.remove(reason: "timeout")
+        }
 
         EventLog.write(
             "shown (reason: \(reason), mode: \(windowMode.rawValue), image: \(showsImage), "
@@ -110,6 +120,8 @@ final class LockScreenController {
     func remove(reason: String) {
         imageTimeout?.cancel()
         imageTimeout = nil
+        windowTimeout?.cancel()
+        windowTimeout = nil
         guard !controllers.isEmpty else { return }
         for controller in controllers {
             controller.window?.orderOut(nil)
