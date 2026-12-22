@@ -111,7 +111,7 @@ struct AmbientView: View {
                 ArtworkBackground(image: spotify.artwork, scale: scale)
                     .mask {
                         if context == .lockScreen {
-                            LockScreenFade(scale: scale)
+                            LoginSpotlightMask(scale: scale)
                         } else {
                             Rectangle()
                         }
@@ -221,22 +221,36 @@ struct WallpaperView: View {
 }
 #endif
 
-/// Solid at the top, fading to nothing above the system's lock screen message,
-/// so the message, picture and password field are never covered.
-private struct LockScreenFade: View {
+/// Covers the whole screen except a soft oval around the system's lock screen
+/// message, picture and password prompt, so they are never hidden.
+private struct LoginSpotlightMask: View {
     let scale: CGFloat
 
     var body: some View {
         GeometryReader { proxy in
-            let height = max(proxy.size.height, 1)
-            LinearGradient(
-                stops: [
-                    .init(color: .black, location: AmbientLayout.lockFadeStart * scale / height),
-                    .init(color: .clear, location: AmbientLayout.lockFadeEnd * scale / height),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            let feather = AmbientLayout.loginSpotFeather * scale
+            let radiusX = AmbientLayout.loginSpotRadius.width * scale + feather
+            let radiusY = AmbientLayout.loginSpotRadius.height * scale + feather
+            let solid = 1 - feather / radiusY
+
+            ZStack {
+                Color.black
+                Circle()
+                    .fill(RadialGradient(
+                        stops: [
+                            .init(color: .black, location: solid),
+                            .init(color: .clear, location: 1),
+                        ],
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: radiusY
+                    ))
+                    .frame(width: radiusY * 2, height: radiusY * 2)
+                    .scaleEffect(x: radiusX / radiusY, y: 1)
+                    .position(x: proxy.size.width / 2, y: AmbientLayout.loginSpotCenterY * scale)
+                    .blendMode(.destinationOut)
+            }
+            .compositingGroup()
         }
     }
 }

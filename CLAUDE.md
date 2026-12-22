@@ -187,7 +187,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Pin SkyLightWindow to exactly 1.0.0. Later commits on `main` add an OpenSwiftUI package dependency in `Package@swift-6.1.swift`.
 - Lock and unlock events: distributed notifications `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` (undocumented). Observe them with `addObserver(_:selector:name:object:suspensionBehavior: .deliverImmediately)`. The block-based API leaves them held back while the app is inactive, which a menu bar app always is, so the view never appeared on a real lock.
 - Never cover, read or intercept the password field. Never log keystrokes. Keep the area below 780 clear of controls.
-- The full artwork background is drawn above the login interface, so it would hide the password field. On the lock screen it fades out between 660 and 735, so the message, picture and password field show the real lock screen. (A hard box cut-out worked in step 1 but looked pasted on, and the controls panel overlapped it.)
+- The full artwork background is drawn above the login interface, so it would hide the password field. On the lock screen it covers everything except a soft feathered oval around the message, picture and password prompt (centre 818, radii 200 x 72, feather 28, so its edge starts below the controls panel). A hard box cut-out looked pasted on, and fading the whole bottom out left the screen split between artwork and wallpaper.
 - macOS shows its own large clock here. Setup must ask the user to turn it off. On macOS 27.2 "Show large clock" is not on the Lock Screen page; searching System Settings for "large clock" finds it.
 - Remove all lock screen windows as soon as the Mac unlocks.
 

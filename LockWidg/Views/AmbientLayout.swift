@@ -32,11 +32,14 @@ struct AmbientLayout: Equatable, Sendable {
     static let fullPanelTop: CGFloat = 574
     static let backgroundDim: Double = 0.36
 
-    /// On the lock screen the full artwork background fades out between
-    /// these lines, so the system message, picture and password field below
-    /// show the real lock screen.
-    static let lockFadeStart: CGFloat = 660
-    static let lockFadeEnd: CGFloat = 735
+    /// On the lock screen the full artwork background leaves a soft oval
+    /// clear around the system message (near 741), picture and password
+    /// prompt (down to about 880), so they show the real lock screen.
+    /// The feathered edge starts at 718, just below the controls panel (716).
+    static let loginSpotCenterY: CGFloat = 818
+    static let loginSpotRadius = CGSize(width: 200, height: 72)
+    /// How far the edge of the oval fades.
+    static let loginSpotFeather: CGFloat = 28
 
     let size: CGSize
 
