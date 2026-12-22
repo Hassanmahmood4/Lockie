@@ -106,12 +106,11 @@ struct AmbientView: View {
             if context != .lockScreen {
                 WallpaperView(wallpaper: services.wallpaper)
             }
-            // The Big View keeps the wallpaper; the artwork's glow (drawn
-            // with the players) lights it up. A light dim on the unlocked Mac
-            // helps the artwork stand out. On the lock screen nothing covers
-            // the system login items.
-            if showsFull && context != .lockScreen {
-                Color.black.opacity(AmbientLayout.backgroundDim)
+            // The Big View: the artwork blurred across the whole screen, on
+            // the lock screen too (the user's choice), with the glow drawn
+            // with the players on top.
+            if showsFull {
+                ArtworkBackground(image: spotify.artwork, focus: bloomFocus)
                     .transition(.opacity)
             }
         }
@@ -130,6 +129,14 @@ struct AmbientView: View {
     /// inside fade in on their own (see `PanelContentFade`).
     private var panelTransition: AnyTransition {
         reduceMotion ? .opacity : .identity
+    }
+
+    /// Where the big artwork sits, so the background is lightest there.
+    private var bloomFocus: UnitPoint {
+        let fullClock = services.settings.clock(for: .full)
+        let clockBottom = ClockBlock.bottom(settings: fullClock, layout: .full, weather: services.weather, battery: services.battery)
+        let side = AmbientLayout.artworkSide(clockBottom: clockBottom)
+        return UnitPoint(x: 0.5, y: (AmbientLayout.artworkBottom - side / 2) / AmbientLayout.designSize.height)
     }
 
     private func setLayout(_ layout: PlayerLayout) {

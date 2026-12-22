@@ -44,6 +44,61 @@ struct ArtworkCorners: Shape {
     }
 }
 
+/// The artwork filling the screen, softly blurred, with richer colour and a
+/// gentle vignette: lighter around the big artwork, darker towards the edges.
+///
+/// Made once per song from a 320 pixel copy and scaled up, so it stays smooth
+/// and costs nothing per frame.
+struct ArtworkBackground: View {
+    let image: NSImage?
+    /// Where the big artwork sits, as a share of the screen.
+    let focus: UnitPoint
+
+    @State private var blurred: CGImage?
+
+    var body: some View {
+        Color.black
+            .overlay {
+                if let blurred {
+                    Image(decorative: blurred, scale: 1)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fill)
+                        // A little larger than the screen, so the softened
+                        // edges of the blur never show.
+                        .scaleEffect(1.15)
+                        .saturation(1.35)
+                        .id(ObjectIdentifier(blurred))
+                        .transition(.opacity)
+                }
+            }
+            .overlay {
+                GeometryReader { proxy in
+                    RadialGradient(
+                        stops: [
+                            .init(color: .black.opacity(AmbientLayout.backgroundCentreDim), location: 0),
+                            .init(color: .black.opacity(AmbientLayout.backgroundEdgeDim), location: 1),
+                        ],
+                        center: focus,
+                        startRadius: 0,
+                        endRadius: max(proxy.size.width, proxy.size.height) * 0.75
+                    )
+                }
+            }
+            .animation(.easeInOut(duration: 0.6), value: blurred.map(ObjectIdentifier.init))
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .task(id: image.map(ObjectIdentifier.init)) {
+                guard let source = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                    blurred = nil
+                    return
+                }
+                blurred = await BlurredArtwork.make(from: source, quality: .background)
+            }
+    }
+}
+
 /// A soft glow of the artwork's colours behind the big artwork, fading out
 /// into the wallpaper, as if the artwork lights up the screen.
 ///
@@ -101,30 +156,36 @@ struct ArtworkGlow: View {
 }
 
 enum BlurredArtwork {
-    /// Size of the small copy that is blurred, in pixels.
-    static let side = 160
-    /// Blur radius in pixels of the small copy. About 60 points on a full
-    /// screen once scaled up.
-    static let radius: Double = 6
+    /// How large a copy is blurred, and how strongly. The glow needs little
+    /// detail; the full-screen background needs a larger copy to stay smooth
+    /// and clean once scaled up.
+    enum Quality: String, Sendable {
+        case glow
+        case background
+
+        var side: CGFloat { self == .glow ? 160 : 320 }
+        /// Blur in pixels of the copy: about 60 points on a full screen.
+        var radius: Double { self == .glow ? 6 : 12 }
+    }
 
     private static let cache = BlurCache()
 
-    static func make(from source: CGImage) async -> CGImage? {
-        let key = ObjectIdentifier(source)
+    static func make(from source: CGImage, quality: Quality = .glow) async -> CGImage? {
+        let key = "\(ObjectIdentifier(source).hashValue)-\(quality.rawValue)"
         if let cached = await cache.image(for: key) { return cached }
-        let result = await Task.detached(priority: .userInitiated) { render(source) }.value
+        let result = await Task.detached(priority: .userInitiated) { render(source, quality: quality) }.value
         if let result { await cache.store(result, for: key) }
         return result
     }
 
-    nonisolated private static func render(_ source: CGImage) -> CGImage? {
+    nonisolated private static func render(_ source: CGImage, quality: Quality) -> CGImage? {
         let input = CIImage(cgImage: source)
-        let shrink = CGFloat(side) / max(input.extent.width, input.extent.height, 1)
+        let shrink = quality.side / max(input.extent.width, input.extent.height, 1)
         let small = input.transformed(by: CGAffineTransform(scaleX: shrink, y: shrink))
         let extent = small.extent
         let output = small
             .clampedToExtent()
-            .applyingGaussianBlur(sigma: radius)
+            .applyingGaussianBlur(sigma: quality.radius)
             .cropped(to: extent)
         return CIContext(options: [.cacheIntermediates: false]).createCGImage(output, from: extent)
     }
@@ -132,15 +193,15 @@ enum BlurredArtwork {
 
 /// Keeps the last few blurred backgrounds, so switching views is instant.
 private actor BlurCache {
-    private var images: [(key: ObjectIdentifier, image: CGImage)] = []
+    private var images: [(key: String, image: CGImage)] = []
 
-    func image(for key: ObjectIdentifier) -> CGImage? {
+    func image(for key: String) -> CGImage? {
         images.first { $0.key == key }?.image
     }
 
-    func store(_ image: CGImage, for key: ObjectIdentifier) {
+    func store(_ image: CGImage, for key: String) {
         images.removeAll { $0.key == key }
         images.append((key, image))
-        if images.count > 3 { images.removeFirst() }
+        if images.count > 4 { images.removeFirst() }
     }
 }

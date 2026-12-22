@@ -103,7 +103,7 @@ It must look like an app Apple would ship with macOS 26.
 
 - Clicking the thumbnail grows it into a large centred square. Clicking the large artwork reverses it.
 - The artwork's bottom edge stays at 550. It is about 380 square, and shrinks as the clock grows. It is never smaller than 200.
-- Background: the wallpaper, lit by a soft glow of the artwork behind the big artwork, with a light 20% dim on the unlocked Mac. (Replaced the full-screen blurred artwork at the user's request.)
+- Background: the same artwork, filling the screen, softly blurred with richer colour and a vignette (lighter around the big artwork), plus a soft glow of the artwork behind it.
 - Controls: glass panel of 340 x 142, corner radius 34, top edge at 574 (bottom 716, just above the system lock screen message), with no thumbnail. Moved up from 624 at the user's request: it covered the password area on the lock screen.
 - Weather and battery sit beside the date, on one line.
 - Transition: about 0.55 seconds, one continuous movement of the same artwork using `matchedGeometryEffect`. With Reduce Motion on, crossfade instead.
@@ -187,7 +187,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Pin SkyLightWindow to exactly 1.0.0. Later commits on `main` add an OpenSwiftUI package dependency in `Package@swift-6.1.swift`.
 - Lock and unlock events: distributed notifications `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` (undocumented). Observe them with `addObserver(_:selector:name:object:suspensionBehavior: .deliverImmediately)`. The block-based API leaves them held back while the app is inactive, which a menu bar app always is, so the view never appeared on a real lock.
 - Never read or intercept the password field. Never log keystrokes. Keep the area below 780 clear of controls. The user chose (2026-12-23) to let the full artwork background cover the login items visually; the window must never take keyboard focus, so typing and Touch ID still reach the password field.
-- Big View background (user's choice, 2026-12-23): the wallpaper stays, lit by a soft glow of the artwork's colours behind the big artwork (2.4 x its side, radial fade, made from a small blurred copy once per song). A 0.2 black dim is added on the unlocked Mac only; on the lock screen nothing covers the login items except the faded edge of the glow. (Tried and rejected: a full-screen blurred artwork, which looked muddy and hid the login items, a hard box cut-out, a fade over the bottom of the screen, and a soft oval.)
+- Big View background (user's choice, 2026-12-23): the artwork blurred across the whole screen, on the lock screen too (it hides the login items; typing and Touch ID still work), made once per song from a 320 px copy (sigma 12), scaled 1.15, saturation 1.35, with a radial vignette (0.18 black at the big artwork, 0.55 at the edges). A soft glow of the artwork (2.4 x its side) sits behind the big artwork. Rejected: a flat 160 px blur with an even dim (muddy), wallpaper with glow only, a box cut-out, a bottom fade and an oval.
 - macOS shows its own large clock here. Setup must ask the user to turn it off. On macOS 27.2 "Show large clock" is not on the Lock Screen page; searching System Settings for "large clock" finds it.
 - Remove all lock screen windows as soon as the Mac unlocks.
 
