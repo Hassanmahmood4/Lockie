@@ -185,7 +185,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Its documented call is `SkyLightOperator.shared.delegateView(view, toScreen: screen)`. Its README does not say whether clicks work on the lock screen.
 - From its source (1.0.0): `delegateView` takes an `AnyView` and returns an `NSWindowController` that we must keep and close. It makes a full-screen borderless window, calls `makeKeyAndOrderFront`, so the window takes keyboard focus, and moves it into a private space above the lock screen (level 400). `delegateWindow(_:)` does the same for a window we build ourselves.
 - Pin SkyLightWindow to exactly 1.0.0. Later commits on `main` add an OpenSwiftUI package dependency in `Package@swift-6.1.swift`.
-- Lock and unlock events: distributed notifications `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` (undocumented).
+- Lock and unlock events: distributed notifications `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` (undocumented). Observe them with `addObserver(_:selector:name:object:suspensionBehavior: .deliverImmediately)`. The block-based API leaves them held back while the app is inactive, which a menu bar app always is, so the view never appeared on a real lock.
 - Never cover, read or intercept the password field. Never log keystrokes. Keep the area below 780 clear of controls.
 - The full artwork background is drawn above the login interface, so it would hide the password field. Try a cut-out around the field first.
 - macOS shows its own large clock here. Setup must ask the user to turn it off in System Settings, under Lock Screen.

@@ -13,7 +13,7 @@ import SwiftUI
 final class LockScreenHost {
     private let services: AmbientServices
     private var controller: NSWindowController?
-    private var observers: [any NSObjectProtocol] = []
+    private var receiver: LockNotificationReceiver?
     private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "LockScreen")
 
     /// Called when the Mac locks, before the window appears.
@@ -25,14 +25,11 @@ final class LockScreenHost {
 
     /// Starts listening for lock and unlock. Costs nothing until they happen.
     func start() {
-        guard observers.isEmpty else { return }
-        let center = DistributedNotificationCenter.default()
-        observers.append(center.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.screenLocked() }
-        })
-        observers.append(center.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.screenUnlocked() }
-        })
+        guard receiver == nil else { return }
+        receiver = LockNotificationReceiver(
+            locked: { [weak self] in self?.screenLocked() },
+            unlocked: { [weak self] in self?.screenUnlocked() }
+        )
     }
 
     private func screenLocked() {
@@ -65,4 +62,32 @@ final class LockScreenHost {
         services.endObserving()
         logger.info("Lock screen view removed")
     }
+}
+
+/// Receives the lock and unlock notifications.
+///
+/// LockWidg is a menu bar app, so it is never the active app, and macOS holds
+/// back ordinary distributed notifications for inactive apps. Only the
+/// selector-based API can ask for immediate delivery.
+@MainActor
+private final class LockNotificationReceiver: NSObject {
+    private let locked: () -> Void
+    private let unlocked: () -> Void
+
+    init(locked: @escaping () -> Void, unlocked: @escaping () -> Void) {
+        self.locked = locked
+        self.unlocked = unlocked
+        super.init()
+        let center = DistributedNotificationCenter.default()
+        center.addObserver(self, selector: #selector(screenLocked), name: .init("com.apple.screenIsLocked"), object: nil, suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(screenUnlocked), name: .init("com.apple.screenIsUnlocked"), object: nil, suspensionBehavior: .deliverImmediately)
+    }
+
+    isolated deinit {
+        DistributedNotificationCenter.default().removeObserver(self)
+    }
+
+    // Distributed notifications arrive on the main thread.
+    @objc private func screenLocked() { locked() }
+    @objc private func screenUnlocked() { unlocked() }
 }
