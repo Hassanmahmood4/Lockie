@@ -1,0 +1,260 @@
+# LockWidg
+
+LockWidg is a native, open source Mac app. It puts a Spotify player and a customisable Liquid Glass clock on the lock screen, and shows the same views full-screen on the unlocked Mac.
+
+It is inspired by Canopy and Ambient. Match their quality, but never copy their layouts, assets, names or clock designs.
+
+## How to work
+
+- Build one step from "Build order" at a time. Do not start the next step until I say so.
+- Start each step with a short plan: files to add or change, and any risk. Then build it.
+- Each step must compile without warnings and end with something I can run.
+- End each step with a short list of what I should check by hand. You cannot see the lock screen, so never claim lock screen behaviour works. Ask me to test it and report back.
+- Make small, targeted edits. Do not rewrite files that already work.
+- If an API behaves differently from what this file says, trust the SDK and Apple's documentation, tell me, and update this file.
+- Ask before adding any dependency that is not listed here.
+- Tick the step in "Build order" when I confirm it works.
+
+### Git
+
+- Commit only when I ask, once per finished step, with a short imperative message.
+- Commit under my git identity. Never add Claude as author or co-author, and never add attribution lines to commits or pull requests.
+- No emojis in code, commits, the README or the interface.
+
+## Stack
+
+| Area | Choice |
+| --- | --- |
+| Platform | macOS 26 or later only. No fallbacks for older versions |
+| Language | Swift 6, strict concurrency |
+| Interface | SwiftUI, with AppKit for windows |
+| Project | XcodeGen (`project.yml`), so the project file is never edited by hand |
+| Dependency | [SkyLightWindow](https://github.com/Lakr233/SkyLightWindow) (MIT), lock screen only |
+| Storage | `UserDefaults` for settings, Caches folder for artwork, weather and cut-outs |
+| Bundle ID | `io.github.hassanmahmood4.lockwidg` |
+
+- App Sandbox: off. Hardened Runtime: on.
+- Entitlement: `com.apple.security.automation.apple-events`.
+- Info.plist: `NSAppleEventsUsageDescription` ("LockWidg controls Spotify to show and play your music.") and `LSUIElement` set to true.
+- Sign development builds with my own development certificate. Ad-hoc signing can make macOS ask for the Spotify permission again after each build.
+
+### Commands
+
+```bash
+xcodegen generate
+xcodebuild -project LockWidg.xcodeproj -scheme LockWidg -configuration Debug -derivedDataPath build build
+xcodebuild -project LockWidg.xcodeproj -scheme LockWidg -derivedDataPath build test
+open build/Build/Products/Debug/LockWidg.app
+```
+
+## Structure
+
+```
+project.yml
+LockWidg/
+  App/          LockWidgApp, AppDelegate, menu bar item, global shortcut
+  Services/     SpotifyService, WeatherService, BatteryService, WallpaperService, IdleMonitor
+  State/        AmbientState, AppSettings
+  Views/        AmbientView, CompactPlayer, FullArtworkView, StatusRow
+  Clock/        ClockView, ClockStyle, StretchNumerals, GlyphShape, DialClock
+  Editor/       SettingsWindow, ScreenEditor
+  Windows/      OverlayWindow, LockScreenHost
+LockWidgTests/
+Spikes/LockScreenTest/   separate throwaway target for step 1
+```
+
+- `AmbientView` draws everything and knows nothing about windows. `OverlayWindow` and `LockScreenHost` both host it.
+- Only `LockScreenHost` may import SkyLightWindow. If it fails, the rest of the app must keep working.
+- Services are `@MainActor @Observable` classes behind protocols, so previews and tests use fakes.
+
+## Behaviour
+
+| Situation | What shows |
+| --- | --- |
+| Spotify is playing | Compact player, or the full artwork view if that was open last |
+| Paused for under 2 minutes | The same player view, dimmed |
+| Paused longer, stopped or not running | Clock only, with date, weather and battery |
+| Weather unavailable | Weather is hidden, with no error on screen |
+| No Spotify permission | Clock only, with a prompt in Settings |
+
+- **Start:** menu bar, global shortcut or a chosen idle time. The lock screen view appears when the Mac locks.
+- **Exit:** Escape or the shortcut, for the unlocked full-screen view. Moving the mouse does nothing.
+- **Sleep:** on mains power, keep the display awake while the unlocked full-screen view is showing. On battery, use normal sleep.
+- **Displays:** show the full view on the main display only in version 1.
+
+## Design
+
+It must look like an app Apple would ship with macOS 26.
+
+- Use the system's own Liquid Glass and standard controls. Never imitate glass with blurs, gradients or images.
+- Use the system font and SF Symbols only.
+- The numbers below are for a 1440 x 900 screen. Scale them by `min(width / 1440, height / 900)`.
+- If a `design/` folder exists, it holds exported mockup screens. Check them before building any view.
+
+### Compact player
+
+- Glass panel of 440 x 210, corner radius 40, centred horizontally, top edge at 460.
+- Artwork thumbnail of 84 at the top left, with title, artist and a small waveform symbol beside it.
+- Below: elapsed time, progress bar and remaining time. Then previous, play/pause and next.
+- Dragging the progress bar seeks.
+- When the clock is tall, the panel moves down. Its top edge never goes below 572, so it stays above the password field.
+
+### Full artwork view
+
+- Clicking the thumbnail grows it into a large centred square. Clicking the large artwork reverses it.
+- The artwork's bottom edge stays at 600. It is about 380 square, and shrinks as the clock grows. It is never smaller than 200.
+- Background: the same artwork, filling the screen, softly blurred, with a dark overlay of about 36%.
+- Controls: glass panel of 340 x 142, corner radius 34, top edge at 624, with no thumbnail.
+- Weather and battery sit beside the date, on one line.
+- Transition: about 0.55 seconds, one continuous movement of the same artwork using `matchedGeometryEffect`. With Reduce Motion on, crossfade instead.
+- A track change crossfades artwork, background and clock tint together.
+
+### Clock
+
+The order from the top is date, time, then weather and battery. Weather shows a symbol, temperature, condition, and high and low. Battery is a small ring with the percentage, hidden on Macs without a battery.
+
+| Style | Look | Source |
+| --- | --- | --- |
+| Standard (default) | Semibold | System font |
+| Stretch | Even lines at any height | Drawn paths, see below |
+| Serif | High contrast | System font, serif design |
+| Tall | Heavy and condensed | System font, compressed width |
+| Quiet | Very thin | System font, ultralight |
+| Stack | Hours above minutes | System font, bold |
+| Dial | Analog, minimal markers | Drawn |
+
+- The compact player and the full artwork view each store their own style, size, height, thickness, frost and colour.
+- Size range: 110 to 300 for the compact view, 100 to 220 for the full artwork view.
+- Colour: Automatic, white, amber, coral, sky or lilac. Automatic is white in the compact view and artwork-tinted in the full view.
+- Follow the system 12 or 24 hour setting.
+
+**Stretch numerals**
+
+- Draw each digit as a centre line (`Path`), then use `strokedPath` with round caps and joins to get the final shape. This keeps the line weight even at any height.
+- Digit width = 0.36 x size. The digit 1 is half that width.
+- Height = 0.72 x size x height factor. The factor runs from 1 to 3.
+- Line thickness = digit width x (0.13 + 0.0036 x thickness). Thickness runs from 0 to 100.
+- Gap between digits = line thickness + 0.26 x digit width.
+- Curves are elliptical arcs. The horizontal radius is half the digit width. The vertical radius is the smaller of that and a quarter of the height.
+- Clamp the total clock height to 386 in the compact view and 300 in the full artwork view.
+- Cover this geometry with unit tests for all ten digits at the smallest and largest settings.
+
+**Clock glass**
+
+- Turn numerals into a `Shape`. Font styles get their glyph outlines from Core Text. Then apply the glass effect to that shape.
+- Frost runs from 0 to 100: clear glass at 0, nearly solid at 100. Build it by layering the clock colour over clear glass at rising opacity.
+- Solid is the material without glass. Use it automatically when Reduce Transparency or Increase Contrast is on.
+
+### Settings window
+
+- `NavigationSplitView` with Small Player, Big View and General in the sidebar.
+- Small Player and Big View show a live preview, a row of clock styles, size, material (Glass or Solid), colour, and switches for weather and battery. They also have Reset and "Edit on Screen" buttons.
+- General: show on the lock screen, open at login, idle start time, shortcut, city, temperature unit, and the Open-Meteo credit.
+- Follow the system light or dark appearance.
+
+### On-screen editor
+
+- Opens full-screen over a live copy of the lock screen view, with the password field hidden.
+- A white arc handle sits at the clock's bottom right corner. Dragging sideways changes size. With Stretch, dragging up or down changes height on its own. Other styles scale in proportion.
+- The clock stays centred, so a sideways drag of 1 point changes its width by 2.
+- Arrow keys also resize the clock when the handle is focused.
+- Top: close button, Small Player / Big View switch, and Reset.
+- Bottom glass bar: style menu, Size, Height, Thickness, Frost, colours, and weather and battery buttons. Height and Thickness are disabled unless the style is Stretch. Frost is disabled for Dial.
+- It edits the same settings as the Settings window, and changes appear in both straight away.
+
+## Technical notes
+
+Items marked "undocumented" are not public API. Isolate each one in a single file and handle failure.
+
+### Spotify
+
+- Control the Spotify desktop app through Apple Events. Do not use the Spotify Web API: it needs Premium and limits new apps to five users.
+- Check that `com.spotify.client` is running with `NSRunningApplication` before every script. A `tell application` block would otherwise launch Spotify.
+- Read `name`, `artist`, `album`, `artwork url` and `duration` of `current track`, plus `player state` and `player position`. Commands are `playpause`, `next track`, `previous track` and setting `player position`.
+- Expect `duration` in milliseconds and `player position` in seconds. Confirm this on the installed version.
+- Listen for the distributed notification `com.spotify.client.PlaybackStateChanged` (undocumented). Also resync every 5 seconds while a player view is visible.
+- Move the progress bar locally between syncs.
+- When Spotify plays on another device, track details may be missing. Show what exists and never crash.
+- Keep AppleScript work from blocking animation.
+
+### Lock screen
+
+- macOS has no public way for an app to draw here. SkyLightWindow uses private system APIs that a macOS update can break.
+- Its documented call is `SkyLightOperator.shared.delegateView(view, toScreen: screen)`. Its README does not say whether clicks work on the lock screen.
+- Lock and unlock events: distributed notifications `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` (undocumented).
+- Never cover, read or intercept the password field. Never log keystrokes. Keep the area below 780 clear of controls.
+- The full artwork background is drawn above the login interface, so it would hide the password field. Try a cut-out around the field first.
+- macOS shows its own large clock here. Setup must ask the user to turn it off in System Settings, under Lock Screen.
+- Remove all lock screen windows as soon as the Mac unlocks.
+
+### Liquid Glass
+
+- Use `glassEffect(_:in:)` with custom shapes, inside a `GlassEffectContainer` when glass elements are near each other. Use `glassEffectID(_:in:)` to morph between the two player panels.
+- Never put glass on top of glass.
+
+### Weather
+
+- Use Open-Meteo's forecast and geocoding APIs. No key is needed.
+- The user types a city and picks from the results. Do not ask for location permission.
+- Refresh every 30 minutes at most and cache the last result.
+- The free tier is for non-commercial use only and requires a visible credit.
+
+### Other system features
+
+- Battery: IOKit power sources.
+- Open at login: `SMAppService.mainApp`.
+- Idle time: `CGEventSource.secondsSinceLastEventType`.
+- Global shortcut: Carbon `RegisterEventHotKey`, which needs no Accessibility permission.
+- Keep awake: `ProcessInfo.beginActivity` with `.idleDisplaySleepDisabled`.
+
+### Depth
+
+- Places the wallpaper's subject in front of the clock.
+- Find the wallpaper with `NSWorkspace.desktopImageURL(for:)`, and cut out the subject with Vision's `VNGenerateForegroundInstanceMaskRequest`.
+- Layer order: wallpaper, clock, cut-out subject. Match the wallpaper's scaling and cropping exactly, or a double edge will show.
+- Run it once per wallpaper and display size, off the main thread, and cache the result.
+- Compact view and still images only. Disable the button when no subject is found.
+- Turn it off automatically when the subject covers more than about 35% of the clock's shape. Tune this by eye.
+
+### Performance
+
+- Under 5% CPU on Apple silicon while showing a clock.
+- No timers or animations while nothing is visible.
+- Clock updates once a minute, on the minute.
+- Artwork cache limited to 50 MB.
+
+## Build order
+
+- [ ] **1. Lock screen test.** Build `Spikes/LockScreenTest` as a separate small app. I will test each question on my Mac:
+  1. Does a window appear on the lock screen?
+  2. Does a button there receive clicks?
+  3. Can it pause Spotify while the Mac is locked?
+  4. Does Liquid Glass pick up the wallpaper behind it?
+  5. Can a full-screen image leave the password field visible and usable?
+  6. Does the window disappear after unlocking?
+
+  Record the answers in "Lock screen findings". Stop there and wait for me.
+- [ ] **2. App shell.** Menu bar item, full-screen overlay, global shortcut, Escape to close.
+- [ ] **3. Spotify service.** Live track, artwork and state as plain text, with working controls and the permission flow.
+- [ ] **4. Players.** Compact player, then the full artwork view, then the click transition.
+- [ ] **5. Clock.** Standard style first, then Stretch with tests, then the other five. Add battery and the switch between player and clock.
+- [ ] **6. Weather.** City search, caching and the offline state.
+- [ ] **7. Settings window.** All preferences saved between launches, open at login, idle start.
+- [ ] **8. On-screen editor.** Corner handle and bottom bar.
+- [ ] **9. Lock screen.** The real `LockScreenHost`, using the findings from step 1, with a switch to turn it off.
+- [ ] **10. Depth.** Ship without it if it is unreliable.
+- [ ] **11. Release.** README, licence, app icon, signed and notarised download, GitHub release.
+
+## Lock screen findings
+
+Not tested yet. Fill this in after step 1.
+
+## Not in version 1
+
+Synced lyrics, live wallpapers, custom backgrounds, Apple Music and other players, calendar, countdowns, system stats, and different content on each display.
+
+## Ask me when it matters
+
+- What to ship if the lock screen test fails: a full-screen app only, or a different approach. Ask after step 1.
+- MIT or GPL licence. Ask at step 11.
+- Whether I have a paid Apple Developer account, which notarisation needs. Ask at step 11.
