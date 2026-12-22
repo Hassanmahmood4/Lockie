@@ -180,6 +180,7 @@ struct WeatherServiceTests {
     }
 }
 
+@MainActor
 struct WeatherConditionTests {
     @Test func mapsCodes() {
         #expect(WeatherCondition(code: 0, isDay: false).symbol == "moon.stars.fill")

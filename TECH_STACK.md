@@ -54,7 +54,9 @@ LockWidg/
               StretchNumerals (drawn digits), DialClock, ClockResize (editor maths)
   Editor/     SettingsWindow, ClockSettingsPane, GeneralPane, ScreenEditor,
               ShortcutRecorder, CitySearchField
-  Windows/    OverlayWindow (unlocked full screen), LockScreenHost (lock screen)
+  Windows/    OverlayWindow (unlocked full screen, plus FullScreenPresence), LockScreenHost (lock screen)
+  Assets.xcassets/AppIcon     app icon, generated: do not edit the PNGs by hand
+Tools/make-icon.swift       draws the app icon; run `swift Tools/make-icon.swift`, then build
 LockWidgTests/              unit tests
 Spikes/LockScreenTest/      throwaway app from step 1 that proved the lock screen works
 ```
