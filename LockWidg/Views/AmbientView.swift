@@ -120,8 +120,16 @@ struct AmbientView: View {
 
     // MARK: Players
 
+    /// A soft spring with a slight settle at the end. Reduce Motion gets a
+    /// plain crossfade.
     private var transition: Animation {
-        reduceMotion ? .easeInOut(duration: 0.35) : .smooth(duration: 0.55)
+        reduceMotion ? .easeInOut(duration: 0.35) : .spring(duration: 0.6, bounce: 0.14)
+    }
+
+    /// The artwork moves and the glass morphs at once; the text and buttons
+    /// inside fade in on their own (see `PanelContentFade`).
+    private var panelTransition: AnyTransition {
+        reduceMotion ? .opacity : .identity
     }
 
     private func setLayout(_ layout: PlayerLayout) {
@@ -148,7 +156,7 @@ struct AmbientView: View {
 
                     FullPlayerControls(spotify: spotify, scale: scale, glassNamespace: glassNamespace)
                         .padding(.top, AmbientLayout.fullPanelTop * scale)
-                        .transition(.opacity)
+                        .transition(panelTransition)
                 } else {
                     CompactPlayer(
                         spotify: spotify,
@@ -158,7 +166,7 @@ struct AmbientView: View {
                         matchesArtwork: !reduceMotion
                     ) { setLayout(.full) }
                     .padding(.top, AmbientLayout.compactPanelTop(clockBottom: clockBottom) * scale)
-                    .transition(.opacity)
+                    .transition(panelTransition)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

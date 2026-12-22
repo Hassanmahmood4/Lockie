@@ -3,9 +3,6 @@ import SwiftUI
 /// Album artwork that crossfades when the track changes.
 struct ArtworkImage: View {
     let image: NSImage?
-    /// Corner radius as a share of the width, so it stays in proportion while
-    /// the artwork grows or shrinks.
-    var cornerRatio: CGFloat = 0.16
     var contentMode: ContentMode = .fill
 
     var body: some View {
@@ -30,15 +27,19 @@ struct ArtworkImage: View {
             }
         }
         .animation(.easeInOut(duration: 0.6), value: image.map(ObjectIdentifier.init))
-        .clipShape(ProportionalRoundedRectangle(ratio: cornerRatio))
+        .clipShape(ArtworkCorners())
     }
 }
 
-struct ProportionalRoundedRectangle: Shape {
-    var ratio: CGFloat
-
+/// One corner rule for every artwork size: about 9 points on the thumbnail
+/// and 24 on the large artwork. Because the radius follows the size, the
+/// corners change smoothly while the artwork grows or shrinks, instead of
+/// snapping between two shapes.
+struct ArtworkCorners: Shape {
     func path(in rect: CGRect) -> Path {
-        Path(roundedRect: rect, cornerRadius: min(rect.width, rect.height) * ratio, style: .continuous)
+        let side = min(rect.width, rect.height)
+        let radius = min(6 + side * 0.045, side / 2)
+        return Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
     }
 }
 

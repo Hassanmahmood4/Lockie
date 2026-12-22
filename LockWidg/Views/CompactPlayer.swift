@@ -18,13 +18,14 @@ struct CompactPlayer: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 11 * scale) {
                 Button(action: onArtworkTap) {
-                    ArtworkImage(image: spotify.artwork, cornerRatio: 0.16)
+                    ArtworkImage(image: spotify.artwork)
                         .matchedArtwork(id: "artwork", in: artworkNamespace, enabled: matchesArtwork)
                         .frame(width: side, height: side)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Show large artwork")
 
+                Group {
                 VStack(alignment: .leading, spacing: 3 * scale) {
                     Text(track?.name.nonEmpty ?? "Unknown Track")
                         .font(.system(size: 14 * scale, weight: .semibold))
@@ -45,13 +46,18 @@ struct CompactPlayer: View {
                         isActive: spotify.playback.state == .playing && !reduceMotion && !PowerSource.prefersSaving
                     )
                     .accessibilityHidden(true)
+                }
+                .modifier(PanelContentFade())
             }
 
-            ProgressRow(spotify: spotify, scale: scale)
-                .padding(.top, 6 * scale)
+            Group {
+                ProgressRow(spotify: spotify, scale: scale)
+                    .padding(.top, 6 * scale)
 
-            TransportControls(spotify: spotify, scale: scale, symbolSize: 17)
-                .padding(.top, 2 * scale)
+                TransportControls(spotify: spotify, scale: scale, symbolSize: 17)
+                    .padding(.top, 2 * scale)
+            }
+            .modifier(PanelContentFade())
         }
         .padding(.horizontal, 16 * scale)
         .padding(.vertical, 14 * scale)
@@ -77,5 +83,21 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// Text and buttons inside a player panel fade in just after the panel
+/// appears, while the artwork and glass are already moving, so the change
+/// reads as one calm movement. Immediate with Reduce Motion.
+struct PanelContentFade: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.3).delay(0.2)) { shown = true }
+            }
     }
 }

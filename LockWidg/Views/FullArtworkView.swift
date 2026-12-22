@@ -11,7 +11,7 @@ struct LargeArtwork: View {
 
     var body: some View {
         Button(action: onTap) {
-            ArtworkImage(image: spotify.artwork, cornerRatio: 0.06)
+            ArtworkImage(image: spotify.artwork)
                 .matchedArtwork(id: "artwork", in: artworkNamespace, enabled: matchesArtwork)
                 .frame(width: side * scale, height: side * scale)
                 .shadow(color: .black.opacity(0.35), radius: 30 * scale, y: 12 * scale)
@@ -46,6 +46,7 @@ struct FullPlayerControls: View {
 
             TransportControls(spotify: spotify, scale: scale, symbolSize: 20)
         }
+        .modifier(PanelContentFade())
         .padding(.horizontal, 20 * scale)
         .padding(.vertical, 14 * scale)
         .frame(
