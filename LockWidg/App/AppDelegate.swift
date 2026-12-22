@@ -51,10 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registerShortcut()
         watchSettings()
 
+        overlay.onWillShow = { [weak self] in
+            self?.settingsWindow.tuckAway()
+        }
         overlay.onVisibilityChange = { [weak self] shown in
             guard let self else { return }
             // Idle start only waits while the view is closed.
             if shown { idleMonitor.stop() } else { idleMonitor.start(minutes: settings.idleStartMinutes) }
+            if !shown { settingsWindow.bringBack() }
         }
         idleMonitor.start(minutes: settings.idleStartMinutes)
 

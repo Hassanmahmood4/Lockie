@@ -39,6 +39,24 @@ final class SettingsWindowController {
     func close() {
         window?.close()
     }
+
+    private var tuckedAway = false
+
+    /// Hides the window while a full-screen view shows. Otherwise macOS,
+    /// when LockWidg activates, jumps to the Space that holds this window,
+    /// pulling the user out of a full-screen app.
+    func tuckAway() {
+        guard let window, window.isVisible else { return }
+        tuckedAway = true
+        window.orderOut(nil)
+    }
+
+    /// Brings the window back, without taking focus, once the view closes.
+    func bringBack() {
+        guard tuckedAway else { return }
+        tuckedAway = false
+        window?.orderFront(nil)
+    }
 }
 
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {

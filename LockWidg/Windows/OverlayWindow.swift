@@ -18,6 +18,8 @@ final class OverlayWindowController {
 
     /// Called with true when the view opens and false when it closes.
     var onVisibilityChange: ((Bool) -> Void)?
+    /// Called just before the window shows and LockWidg activates.
+    var onWillShow: (() -> Void)?
 
     init(services: AmbientServices) {
         self.services = services
@@ -36,6 +38,7 @@ final class OverlayWindowController {
         window.alphaValue = 0
         self.window = window
 
+        onWillShow?()
         FullScreenPresence.begin(showing: window)
         NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
@@ -166,7 +169,7 @@ enum FullScreenPresence {
         NSApplication.shared.setActivationPolicy(.accessory)
         Task { @MainActor [weak window] in
             try? await Task.sleep(for: .milliseconds(150))
-            guard let window, window.isVisible || window.alphaValue > 0 else { return }
+            guard let window, count > 0, window.isVisible else { return }
             NSApplication.shared.activate()
             window.orderOut(nil)
             window.makeKeyAndOrderFront(nil)
