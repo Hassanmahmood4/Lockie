@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "App")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        applyDockSetting()
         shortcut = GlobalShortcut { [weak self] in
             guard let self, !self.screenEditor.isShown else { return }
             self.overlay.toggle()
@@ -70,6 +71,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             editOnScreen(.compact)
         }
         #endif
+    }
+
+    /// Opening LockWidg again, from Finder, Spotlight or the Dock, shows
+    /// Settings. This is the way back when the menu bar icon is hidden.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSettings()
+        return false
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        let item = NSMenuItem(title: "Show LockWidg", action: #selector(showOverlayFromMenu), keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+        return menu
+    }
+
+    @objc private func showOverlayFromMenu() {
+        showOverlay()
+    }
+
+    private var appliedShowInDock: Bool?
+
+    private func applyDockSetting() {
+        let show = settings.showInDock
+        guard show != appliedShowInDock else { return }
+        let firstTime = appliedShowInDock == nil
+        appliedShowInDock = show
+        if firstTime && !show { return } // LSUIElement already keeps it out of the Dock.
+        NSApplication.shared.setActivationPolicy(show ? .regular : .accessory)
+        if !firstTime {
+            // Changing the policy can send the app to the background; keep
+            // Settings in front, since that is where the switch is.
+            settingsWindow.show(section: .general)
+        }
     }
 
     func showOverlay() {
@@ -123,9 +159,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = settings.shortcut
             _ = settings.idleStartMinutes
             _ = settings.showOnLockScreen
+            _ = settings.showInDock
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
+                self.applyDockSetting()
                 if !self.settings.showOnLockScreen { self.lockScreen.remove() }
                 self.registerShortcut()
                 if !self.overlay.isShown {

@@ -23,6 +23,19 @@ struct GeneralPane: View {
                 }
             }
 
+            Section {
+                Toggle("Show in Dock", isOn: $settings.showInDock)
+                Toggle("Show in menu bar", isOn: $settings.showMenuBarIcon)
+            } header: {
+                Text("App")
+            } footer: {
+                if !settings.showMenuBarIcon {
+                    Text("LockWidg keeps running. Use \(settings.shortcut.displayString) to show it, or open LockWidg again to return to Settings.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             Section("Start") {
                 LoginItemToggle()
                 Picker("Open after idle", selection: $settings.idleStartMinutes) {

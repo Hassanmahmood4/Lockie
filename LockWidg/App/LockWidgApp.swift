@@ -6,7 +6,10 @@ struct LockWidgApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        MenuBarExtra("LockWidg", systemImage: "clock") {
+        MenuBarExtra("LockWidg", systemImage: "clock", isInserted: Binding(
+            get: { appDelegate.settings.showMenuBarIcon },
+            set: { appDelegate.settings.showMenuBarIcon = $0 }
+        )) {
             MenuBarMenu(appDelegate: appDelegate)
         }
     }
