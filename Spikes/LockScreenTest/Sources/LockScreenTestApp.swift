@@ -26,6 +26,7 @@ private struct MenuContent: View {
                 Text(mode.title).tag(mode)
             }
         }
+        Toggle("Clear Glass (Less Blur)", isOn: $controller.clearGlass)
         Toggle("Full-Screen Image (Question 5)", isOn: $controller.imageEnabled)
         Picker("Cut-Out Shape", selection: $controller.cutout) {
             ForEach(CutoutShape.allCases) { shape in

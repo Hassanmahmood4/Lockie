@@ -25,6 +25,7 @@ final class LockScreenController {
     var windowMode: WindowMode = .library
     var imageEnabled = false
     var cutout: CutoutShape = .box
+    var clearGlass = false
 
     // Shown inside the test view.
     private(set) var isLocked = false
@@ -112,7 +113,7 @@ final class LockScreenController {
 
         EventLog.write(
             "shown (reason: \(reason), mode: \(windowMode.rawValue), image: \(showsImage), "
-                + "cut-out: \(cutout.rawValue), screen: \(Int(screen.frame.width))x\(Int(screen.frame.height)), "
+                + "cut-out: \(cutout.rawValue), glass: \(clearGlass ? "clear" : "regular"), screen: \(Int(screen.frame.width))x\(Int(screen.frame.height)), "
                 + "key: \(controller.window?.isKeyWindow ?? false))"
         )
     }

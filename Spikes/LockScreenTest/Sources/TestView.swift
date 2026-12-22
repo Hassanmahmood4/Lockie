@@ -93,7 +93,7 @@ struct TestView: View {
         .padding(28)
         .frame(width: 440)
         // Question 4: real Liquid Glass, sampling whatever is behind.
-        .glassEffect(.regular, in: .rect(cornerRadius: 34))
+        .glassEffect(controller.clearGlass ? .clear : .regular, in: .rect(cornerRadius: 34))
     }
 }
 
