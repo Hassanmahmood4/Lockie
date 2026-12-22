@@ -4,7 +4,7 @@ A short reference for anyone, human or AI, picking up this project. The full pro
 
 ## What the app is
 
-A native macOS menu bar app. It shows a Spotify player and a Liquid Glass clock:
+A native macOS app (a Dock app by default, with an optional menu bar icon). It shows a Spotify player and a Liquid Glass clock:
 
 - full screen on the unlocked Mac (menu bar, global shortcut or idle start), and
 - on the lock screen, when the Mac locks.
@@ -23,7 +23,7 @@ A native macOS menu bar app. It shows a Spotify player and a Liquid Glass clock:
 | Signing | Ad-hoc (`-`) for development. Hardened Runtime on, App Sandbox off |
 | Bundle ID | `io.github.hassanmahmood4.lockwidg` |
 
-Info.plist: `LSUIElement` true (no Dock icon unless the user turns it on) and `NSAppleEventsUsageDescription`. Entitlement: `com.apple.security.automation.apple-events`.
+Info.plist: `LSUIElement` false (a normal Dock app; the Dock and menu bar icons are switches in Settings, defaults Dock on and menu bar off) and `NSAppleEventsUsageDescription`. Entitlement: `com.apple.security.automation.apple-events`.
 
 ## Build, test, run
 
@@ -79,7 +79,7 @@ Spikes/LockScreenTest/      throwaway app from step 1 that proved the lock scree
 
 ### Lock screen (`Windows/LockScreenHost.swift`)
 - Uses **private APIs** through SkyLightWindow 1.0.0: `SkyLightOperator.shared.delegateView(_:toScreen:)` puts a window in a private space at level 400, above the lock screen. This is the only file that imports it.
-- Lock and unlock come from the undocumented distributed notifications `com.apple.screenIsLocked` / `com.apple.screenIsUnlocked`. They **must** be observed with the selector API and `suspensionBehavior: .deliverImmediately`. The block API holds them back for an inactive app, which a menu bar app always is.
+- Lock and unlock come from the undocumented distributed notifications `com.apple.screenIsLocked` / `com.apple.screenIsUnlocked`. They **must** be observed with the selector API and `suspensionBehavior: .deliverImmediately`. The block API holds them back while the app is inactive, which it usually is when the Mac locks.
 - The window never takes keyboard focus, so typing and Touch ID still reach the system password field. All windows are removed on unlock.
 - macOS draws its lock wallpaper and login items (message, picture, password field) in **one** window (layer 2004), so LockWidg cannot be placed between them. It is either above all of it or below all of it.
 

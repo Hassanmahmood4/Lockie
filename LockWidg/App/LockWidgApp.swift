@@ -12,6 +12,17 @@ struct LockWidgApp: App {
         )) {
             MenuBarMenu(appDelegate: appDelegate)
         }
+        .commands {
+            // The app menu, shown while LockWidg is the active Dock app.
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { appDelegate.showSettings() }
+                    .keyboardShortcut(",")
+            }
+            CommandGroup(after: .appSettings) {
+                Button("Show LockWidg") { appDelegate.showOverlay() }
+                    .keyboardShortcut(appDelegate.settings.shortcut.swiftUIShortcut)
+            }
+        }
     }
 }
 

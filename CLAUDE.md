@@ -35,7 +35,7 @@ It is inspired by Canopy and Ambient. Match their quality, but never copy their 
 
 - App Sandbox: off. Hardened Runtime: on.
 - Entitlement: `com.apple.security.automation.apple-events`.
-- Info.plist: `NSAppleEventsUsageDescription` ("LockWidg controls Spotify to show and play your music.") and `LSUIElement` set to true.
+- Info.plist: `NSAppleEventsUsageDescription` ("LockWidg controls Spotify to show and play your music.") and `LSUIElement` set to false: LockWidg is a normal Dock app by default (user's choice, 2026-12-23). Settings > General has "Show in Dock" (default on) and "Show in menu bar" (default off). Clicking the Dock icon, or opening the app, shows Settings; launching at login shows nothing.
 - Sign development builds with my own development certificate. Ad-hoc signing can make macOS ask for the Spotify permission again after each build. Ad-hoc builds also skip Hardened Runtime even when it is turned on (Xcode 27.3), so check it on signed builds.
 
 ### Commands

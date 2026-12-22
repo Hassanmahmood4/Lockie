@@ -29,7 +29,7 @@ struct GeneralPane: View {
             } header: {
                 Text("App")
             } footer: {
-                if !settings.showMenuBarIcon {
+                if !settings.showMenuBarIcon && !settings.showInDock {
                     Text("LockWidg keeps running. Use \(settings.shortcut.displayString) to show it, or open LockWidg again to return to Settings.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

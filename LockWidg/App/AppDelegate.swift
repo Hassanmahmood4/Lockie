@@ -32,6 +32,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var registeredCombo: GlobalShortcut.Combo?
     private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "App")
 
+    /// True when macOS started LockWidg at login, rather than the user.
+    private var launchedAtLogin = false
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Only readable before launching finishes.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        launchedAtLogin = event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         applyDockSetting()
         shortcut = GlobalShortcut { [weak self] in
@@ -57,7 +67,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !settings.hasLaunchedBefore {
             settings.hasLaunchedBefore = true
             settingsWindow.show(section: .general)
+        } else if settings.showInDock && !launchedAtLogin {
+            // Opened by the user, like any Dock app: show a window. Started
+            // at login: stay quiet until the Mac locks or the shortcut is used.
+            // SwiftUI closes windows opened while it is still setting up its
+            // scenes at launch (seen on macOS 27.2), so wait a moment.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                self.settingsWindow.show()
+            }
         }
+        logger.info("Launched (at login: \(self.launchedAtLogin, privacy: .public))")
 
         #if DEBUG
         // For checking views during development: open the view at launch.
@@ -99,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard show != appliedShowInDock else { return }
         let firstTime = appliedShowInDock == nil
         appliedShowInDock = show
-        if firstTime && !show { return } // LSUIElement already keeps it out of the Dock.
+        if firstTime && show { return } // A normal app is already in the Dock.
         NSApplication.shared.setActivationPolicy(show ? .regular : .accessory)
         if !firstTime {
             // Changing the policy can send the app to the background; keep

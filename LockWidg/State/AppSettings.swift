@@ -56,7 +56,7 @@ final class AppSettings {
         didSet { defaults.set(hasLaunchedBefore, forKey: Keys.hasLaunchedBefore) }
     }
 
-    /// Off by default: LockWidg lives in the menu bar.
+    /// On by default: LockWidg is a normal Dock app.
     var showInDock: Bool {
         didSet { defaults.set(showInDock, forKey: Keys.showInDock) }
     }
@@ -75,8 +75,8 @@ final class AppSettings {
         idleStartMinutes = defaults.integer(forKey: Keys.idleStartMinutes)
         shortcut = Self.load(GlobalShortcut.Combo.self, key: Keys.shortcut, defaults: defaults) ?? .standard
         hasLaunchedBefore = defaults.bool(forKey: Keys.hasLaunchedBefore)
-        showInDock = defaults.bool(forKey: Keys.showInDock)
-        showMenuBarIcon = defaults.object(forKey: Keys.showMenuBarIcon) as? Bool ?? true
+        showInDock = defaults.object(forKey: Keys.showInDock) as? Bool ?? true
+        showMenuBarIcon = defaults.object(forKey: Keys.showMenuBarIcon) as? Bool ?? false
         weatherLocation = Self.load(WeatherLocation.self, key: Keys.weatherLocation, defaults: defaults)
         temperatureUnit = defaults.string(forKey: Keys.temperatureUnit).flatMap(TemperatureUnit.init)
             ?? (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
