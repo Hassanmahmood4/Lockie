@@ -34,23 +34,36 @@ struct FullPlayerControls: View {
 
     var body: some View {
         let track = spotify.playback.track
+        let tint = PlayerTint.color(from: spotify.artworkTint)
+        let side = 22 * scale
 
         VStack(spacing: 0) {
-            VStack(spacing: 2 * scale) {
-                Text(track?.name.nonEmpty ?? "Unknown Track")
+            HStack(spacing: 8 * scale) {
+                // Balances the waveform, so the title stays centred.
+                Color.clear.frame(width: side, height: side)
+                VStack(spacing: 2 * scale) {
+                    Text(track?.name.nonEmpty ?? "Unknown Track")
+                        .font(.system(size: 15 * scale, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Text(track?.artist.nonEmpty ?? "Unknown Artist")
+                        .font(.system(size: 13 * scale))
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                Image(systemName: "waveform")
                     .font(.system(size: 15 * scale, weight: .semibold))
-                    .foregroundStyle(.primary)
-                Text(track?.artist.nonEmpty ?? "Unknown Artist")
-                    .font(.system(size: 13 * scale))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(tint)
+                    .animation(.easeInOut(duration: 0.6), value: tint)
+                    .frame(width: side, height: side)
+                    .accessibilityHidden(true)
             }
-            .lineLimit(1)
             .modifier(PausedContent())
 
-            ProgressRow(spotify: spotify, scale: scale, tint: PlayerTint.color(from: spotify.artworkTint))
+            ProgressRow(spotify: spotify, scale: scale, tint: tint)
                 .padding(.top, 6 * scale)
 
-            TransportControls(spotify: spotify, scale: scale, symbolSize: 20)
+            TransportControls(spotify: spotify, scale: scale, symbolSize: 20, showsRepeat: true, tint: tint)
         }
         .modifier(PanelContentFade())
         .padding(.horizontal, 20 * scale)
