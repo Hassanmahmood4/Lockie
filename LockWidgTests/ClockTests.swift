@@ -218,3 +218,32 @@ struct WallpaperColorTests {
         #expect(try JSONDecoder().decode(ClockSettings.self, from: data).color == .wallpaper)
     }
 }
+
+struct CustomColorTests {
+    @Test func customIsNotAFixedSwatch() {
+        #expect(!ClockColor.choices(for: .compact).contains(.custom))
+        #expect(!ClockColor.choices(for: .full).contains(.custom))
+    }
+
+    @Test func customColourSavesAndLoads() throws {
+        var settings = ClockSettings.fullDefault
+        settings.color = .custom
+        settings.customColor = CustomColor(red: 0.2, green: 0.4, blue: 0.9)
+        let decoded = try JSONDecoder().decode(ClockSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded.color == .custom)
+        #expect(decoded.customColor == settings.customColor)
+    }
+
+    @Test func oldSettingsGetTheStandardCustomColour() throws {
+        let old = Data(#"{"size":150,"color":"sky"}"#.utf8)
+        let decoded = try JSONDecoder().decode(ClockSettings.self, from: old)
+        #expect(decoded.customColor == .standard)
+        #expect(decoded.color == .sky)
+    }
+
+    @Test func valuesAreClamped() {
+        let color = CustomColor(red: 1.4, green: -0.2, blue: 0.5)
+        #expect(color.red == 1)
+        #expect(color.green == 0)
+    }
+}

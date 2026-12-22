@@ -55,7 +55,10 @@ struct ClockSettingsPane: View {
                 .pickerStyle(.segmented)
 
                 LabeledContent("Colour") {
-                    ColorSwatches(selection: binding(\.color), layout: layout, wallpaperTint: services.wallpaper.tint ?? .white)
+                    HStack(spacing: 14) {
+                        ColorSwatches(selection: binding(\.color), layout: layout, wallpaperTint: services.wallpaper.tint ?? .white)
+                        CustomColorWell(settings: settings, layout: layout, size: 28)
+                    }
                 }
             }
 
@@ -195,5 +198,43 @@ extension ClockColor {
         case .wallpaper: "photo"
         default: nil
         }
+    }
+}
+
+/// The system colour well: click it to open the Colors window, with its
+/// colour wheel and spectrum. Picking a colour selects Custom, and the clock
+/// and preview change while you drag.
+struct CustomColorWell: View {
+    let settings: AppSettings
+    let layout: PlayerLayout
+    var size: CGFloat = 28
+
+    private var isSelected: Bool { settings.clock(for: layout).color == .custom }
+
+    var body: some View {
+        ColorPicker(
+            "Custom colour",
+            selection: Binding(
+                get: { settings.clock(for: layout).customColor.color },
+                set: { newValue in
+                    guard let custom = CustomColor(newValue) else { return }
+                    var clock = settings.clock(for: layout)
+                    clock.customColor = custom
+                    clock.color = .custom
+                    settings.setClock(clock, for: layout)
+                }
+            ),
+            supportsOpacity: false
+        )
+        .labelsHidden()
+        .frame(height: size)
+        .padding(2)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(Color.accentColor, lineWidth: isSelected ? 2 : 0)
+        )
+        .help("Custom: pick any colour")
+        .accessibilityLabel("Custom colour")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

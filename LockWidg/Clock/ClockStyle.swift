@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum ClockStyle: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -46,13 +47,16 @@ enum ClockColor: String, Codable, CaseIterable, Identifiable, Sendable {
     case lilac
     /// A soft tint taken from the wallpaper. Small Player only.
     case wallpaper
+    /// Any colour, chosen in the system Colors window.
+    case custom
 
     var id: String { rawValue }
 
     /// The choices offered for each view. The wallpaper is hidden behind the
     /// artwork in the full view, so its tint is offered only in the compact one.
+    /// The fixed swatches. Custom has its own colour well.
     static func choices(for layout: PlayerLayout) -> [ClockColor] {
-        layout == .compact ? allCases : allCases.filter { $0 != .wallpaper }
+        allCases.filter { $0 != .custom && (layout == .compact || $0 != .wallpaper) }
     }
 
     var title: String {
@@ -64,15 +68,17 @@ enum ClockColor: String, Codable, CaseIterable, Identifiable, Sendable {
         case .sky: "Sky"
         case .lilac: "Lilac"
         case .wallpaper: "Wallpaper"
+        case .custom: "Custom"
         }
     }
 
     /// Automatic is white in the compact view and tinted by the artwork in
     /// the full view.
-    func color(automatic: Color, wallpaper: Color = .white) -> Color {
+    func color(automatic: Color, wallpaper: Color = .white, custom: Color = .white) -> Color {
         switch self {
         case .automatic: automatic
         case .wallpaper: wallpaper
+        case .custom: custom
         case .white: .white
         case .amber: Color(red: 1.0, green: 0.78, blue: 0.40)
         case .coral: Color(red: 1.0, green: 0.55, blue: 0.48)
@@ -95,6 +101,8 @@ struct ClockSettings: Codable, Hashable, Sendable {
     var frost: Double = 30
     var material: ClockMaterial = .glass
     var color: ClockColor = .automatic
+    /// Used when `color` is `.custom`.
+    var customColor = CustomColor.standard
     var showsWeather = true
     var showsBattery = true
 
@@ -148,8 +156,32 @@ struct ClockSettings: Codable, Hashable, Sendable {
         frost = try container.decodeIfPresent(Double.self, forKey: .frost) ?? fallback.frost
         material = (try? container.decodeIfPresent(ClockMaterial.self, forKey: .material)) ?? fallback.material
         color = (try? container.decodeIfPresent(ClockColor.self, forKey: .color)) ?? fallback.color
+        customColor = (try? container.decodeIfPresent(CustomColor.self, forKey: .customColor)) ?? fallback.customColor
         showsWeather = try container.decodeIfPresent(Bool.self, forKey: .showsWeather) ?? fallback.showsWeather
         showsBattery = try container.decodeIfPresent(Bool.self, forKey: .showsBattery) ?? fallback.showsBattery
+    }
+}
+
+/// A colour the user picked, stored as sRGB.
+struct CustomColor: Codable, Hashable, Sendable {
+    var red: Double
+    var green: Double
+    var blue: Double
+
+    static let standard = CustomColor(red: 1.0, green: 0.62, blue: 0.78)
+
+    var color: Color { Color(.sRGB, red: red, green: green, blue: blue) }
+
+    init(red: Double, green: Double, blue: Double) {
+        self.red = red.clamped(to: 0...1)
+        self.green = green.clamped(to: 0...1)
+        self.blue = blue.clamped(to: 0...1)
+    }
+
+    /// Nil if the colour cannot be expressed in sRGB, such as a pattern.
+    init?(_ color: Color) {
+        guard let srgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+        self.init(red: Double(srgb.redComponent), green: Double(srgb.greenComponent), blue: Double(srgb.blueComponent))
     }
 }
 

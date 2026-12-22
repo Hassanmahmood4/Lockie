@@ -8,6 +8,7 @@ final class ScreenEditorController {
     private let services: AmbientServices
     private var window: OverlayWindow?
     private var keyMonitor: Any?
+    private var colorPanelLevel: NSWindow.Level?
 
     var isShown: Bool { window != nil }
 
@@ -30,6 +31,10 @@ final class ScreenEditorController {
         NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
 
+        // The Colors window must float above the full-screen editor.
+        colorPanelLevel = NSColorPanel.shared.level
+        NSColorPanel.shared.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
+
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == UInt16(kVK_Escape) else { return event }
             MainActor.assumeIsolated { self?.hide() }
@@ -42,6 +47,11 @@ final class ScreenEditorController {
         self.window = nil
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
+        if let colorPanelLevel {
+            NSColorPanel.shared.level = colorPanelLevel
+            if NSColorPanel.shared.isVisible { NSColorPanel.shared.orderOut(nil) }
+        }
+        colorPanelLevel = nil
         services.endObserving()
         window.orderOut(nil)
         window.contentView = nil
@@ -218,6 +228,7 @@ struct ScreenEditorView: View {
                 .disabled(!clock.style.usesFrost || clock.material == .solid)
 
             EditorSwatches(selection: binding(\.color), layout: layout, wallpaperTint: services.wallpaper.tint ?? .white)
+            CustomColorWell(settings: settings, layout: layout, size: 18)
 
             Toggle(isOn: binding(\.showsWeather)) {
                 Label("Weather", systemImage: "cloud.sun")
