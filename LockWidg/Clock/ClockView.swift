@@ -45,6 +45,7 @@ struct ClockBlock: View {
     let settings: ClockSettings
     let layout: PlayerLayout
     let tint: Color
+    var wallpaperTint: Color = .white
     let weather: any WeatherServicing
     let battery: any BatteryServicing
     let scale: CGFloat
@@ -86,7 +87,7 @@ struct ClockBlock: View {
     }
 
     private var color: Color {
-        settings.color.color(automatic: layout == .full ? tint : .white)
+        settings.color.color(automatic: layout == .full ? tint : .white, wallpaper: wallpaperTint)
     }
 
     static func showsStatusRow(settings: ClockSettings, weather: any WeatherServicing, battery: any BatteryServicing) -> Bool {

@@ -72,6 +72,7 @@ struct AmbientView: View {
                     settings: clockSettings,
                     layout: clockLayout,
                     tint: spotify.artworkTint ?? .white,
+                    wallpaperTint: services.wallpaper.tint ?? .white,
                     weather: services.weather,
                     battery: services.battery,
                     scale: scale

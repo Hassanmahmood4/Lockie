@@ -55,7 +55,7 @@ struct ClockSettingsPane: View {
                 .pickerStyle(.segmented)
 
                 LabeledContent("Colour") {
-                    ColorSwatches(selection: binding(\.color), layout: layout)
+                    ColorSwatches(selection: binding(\.color), layout: layout, wallpaperTint: services.wallpaper.tint ?? .white)
                 }
             }
 
@@ -133,19 +133,20 @@ private struct StyleSample: View {
 private struct ColorSwatches: View {
     @Binding var selection: ClockColor
     let layout: PlayerLayout
+    let wallpaperTint: Color
 
     var body: some View {
         HStack(spacing: 10) {
-            ForEach(ClockColor.allCases) { color in
+            ForEach(ClockColor.choices(for: layout)) { color in
                 Button {
                     selection = color
                 } label: {
                     ZStack {
                         Circle()
-                            .fill(color.color(automatic: .white))
+                            .fill(color.color(automatic: .white, wallpaper: wallpaperTint))
                             .overlay(Circle().strokeBorder(.black.opacity(0.15)))
-                        if color == .automatic {
-                            Image(systemName: "wand.and.stars")
+                        if let symbol = color.swatchSymbol {
+                            Image(systemName: symbol)
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(.black.opacity(0.7))
                         }
@@ -157,12 +158,29 @@ private struct ColorSwatches: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .help(color == .automatic
-                      ? (layout == .full ? "Automatic: tinted by the artwork" : "Automatic: white")
-                      : color.title)
+                .help(Self.help(for: color, layout: layout))
                 .accessibilityLabel(color.title)
                 .accessibilityAddTraits(selection == color ? .isSelected : [])
             }
+        }
+    }
+
+    static func help(for color: ClockColor, layout: PlayerLayout) -> String {
+        switch color {
+        case .automatic: layout == .full ? "Automatic: tinted by the artwork" : "Automatic: white"
+        case .wallpaper: "Wallpaper: tinted to match your wallpaper"
+        default: color.title
+        }
+    }
+}
+
+extension ClockColor {
+    /// A small symbol on the swatches that are not a fixed colour.
+    var swatchSymbol: String? {
+        switch self {
+        case .automatic: "wand.and.stars"
+        case .wallpaper: "photo"
+        default: nil
         }
     }
 }

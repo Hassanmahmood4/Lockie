@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import Observation
+import SwiftUI
 
 /// How macOS fits the desktop picture to the screen.
 enum WallpaperScaling: Sendable {
@@ -16,6 +17,8 @@ protocol WallpaperServicing: AnyObject, Observable {
     var imageURL: URL? { get }
     var scaling: WallpaperScaling { get }
     var fillColor: NSColor { get }
+    /// A soft colour taken from the picture, for the clock.
+    var tint: Color? { get }
 
     /// Reloads if the desktop picture changed. Call when a view appears.
     func refresh()
@@ -30,6 +33,7 @@ final class WallpaperService: WallpaperServicing {
     private(set) var imageURL: URL?
     private(set) var scaling = WallpaperScaling.fill
     private(set) var fillColor = NSColor.black
+    private(set) var tint: Color?
 
     @ObservationIgnored private var loadedKey: String?
 
@@ -51,14 +55,17 @@ final class WallpaperService: WallpaperServicing {
 
         guard let url else {
             image = nil
+            tint = nil
             return
         }
         Task {
-            let decoded = await Task.detached(priority: .utility) {
-                Self.decode(url, maxPixels: pixels)
+            let (decoded, rgb) = await Task.detached(priority: .utility) {
+                let decoded = Self.decode(url, maxPixels: pixels)
+                return (decoded, decoded.flatMap(ArtworkTint.tint(from:)))
             }.value
             guard self.loadedKey == key else { return }
             self.image = decoded
+            self.tint = rgb.map(Self.clockTint)
         }
     }
 
@@ -70,6 +77,14 @@ final class WallpaperService: WallpaperServicing {
             kCGImageSourceThumbnailMaxPixelSize: maxPixels,
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    /// Mostly white with a hint of the wallpaper, so the clock stands out
+    /// against the very colours it was taken from.
+    static func clockTint(_ rgb: ArtworkTint.RGB) -> Color {
+        let color = NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        let light = NSColor(hue: color.hueComponent, saturation: min(color.saturationComponent, 0.22), brightness: 1, alpha: 1)
+        return Color(nsColor: light)
     }
 
     private static func scaling(from options: [NSWorkspace.DesktopImageOptionKey: Any]) -> WallpaperScaling {

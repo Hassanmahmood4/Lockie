@@ -217,7 +217,7 @@ struct ScreenEditorView: View {
             BarSlider(title: "Frost", value: binding(\.frost), range: ClockSettings.frostRange)
                 .disabled(!clock.style.usesFrost || clock.material == .solid)
 
-            EditorSwatches(selection: binding(\.color))
+            EditorSwatches(selection: binding(\.color), layout: layout, wallpaperTint: services.wallpaper.tint ?? .white)
 
             Toggle(isOn: binding(\.showsWeather)) {
                 Label("Weather", systemImage: "cloud.sun")
@@ -276,17 +276,19 @@ private struct BarSlider: View {
 
 private struct EditorSwatches: View {
     @Binding var selection: ClockColor
+    let layout: PlayerLayout
+    let wallpaperTint: Color
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(ClockColor.allCases) { color in
+            ForEach(ClockColor.choices(for: layout)) { color in
                 Button {
                     selection = color
                 } label: {
                     ZStack {
-                        Circle().fill(color.color(automatic: .white))
-                        if color == .automatic {
-                            Image(systemName: "wand.and.stars")
+                        Circle().fill(color.color(automatic: .white, wallpaper: wallpaperTint))
+                        if let symbol = color.swatchSymbol {
+                            Image(systemName: symbol)
                                 .font(.system(size: 8, weight: .semibold))
                                 .foregroundStyle(.black.opacity(0.7))
                         }

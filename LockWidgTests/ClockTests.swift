@@ -204,3 +204,17 @@ struct ArtworkTintTests {
         #expect(tint.green > 0.4)
     }
 }
+
+struct WallpaperColorTests {
+    @Test func wallpaperOnlyInSmallPlayer() {
+        #expect(ClockColor.choices(for: .compact).contains(.wallpaper))
+        #expect(!ClockColor.choices(for: .full).contains(.wallpaper))
+    }
+
+    @Test func savedWallpaperColourDecodes() throws {
+        var settings = ClockSettings.compactDefault
+        settings.color = .wallpaper
+        let data = try JSONEncoder().encode(settings)
+        #expect(try JSONDecoder().decode(ClockSettings.self, from: data).color == .wallpaper)
+    }
+}

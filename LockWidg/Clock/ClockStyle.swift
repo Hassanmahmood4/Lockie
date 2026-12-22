@@ -44,8 +44,16 @@ enum ClockColor: String, Codable, CaseIterable, Identifiable, Sendable {
     case coral
     case sky
     case lilac
+    /// A soft tint taken from the wallpaper. Small Player only.
+    case wallpaper
 
     var id: String { rawValue }
+
+    /// The choices offered for each view. The wallpaper is hidden behind the
+    /// artwork in the full view, so its tint is offered only in the compact one.
+    static func choices(for layout: PlayerLayout) -> [ClockColor] {
+        layout == .compact ? allCases : allCases.filter { $0 != .wallpaper }
+    }
 
     var title: String {
         switch self {
@@ -55,14 +63,16 @@ enum ClockColor: String, Codable, CaseIterable, Identifiable, Sendable {
         case .coral: "Coral"
         case .sky: "Sky"
         case .lilac: "Lilac"
+        case .wallpaper: "Wallpaper"
         }
     }
 
     /// Automatic is white in the compact view and tinted by the artwork in
     /// the full view.
-    func color(automatic: Color) -> Color {
+    func color(automatic: Color, wallpaper: Color = .white) -> Color {
         switch self {
         case .automatic: automatic
+        case .wallpaper: wallpaper
         case .white: .white
         case .amber: Color(red: 1.0, green: 0.78, blue: 0.40)
         case .coral: Color(red: 1.0, green: 0.55, blue: 0.48)
