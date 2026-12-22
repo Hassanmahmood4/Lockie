@@ -12,6 +12,8 @@ protocol SpotifyServicing: AnyObject, Observable {
     var artwork: NSImage? { get }
     /// A light colour taken from the artwork, for the clock in the full view.
     var artworkTint: Color? { get }
+    /// The cover's dominant colour, for the progress bar, waveform and loop.
+    var artworkAccent: Color? { get }
 
     /// Call while a view shows Spotify. Listening and polling run only
     /// between the first begin and the last end.
@@ -40,6 +42,7 @@ final class SpotifyService: SpotifyServicing {
     private(set) var authorization: SpotifyAuthorization
     private(set) var artwork: NSImage?
     private(set) var artworkTint: Color?
+    private(set) var artworkAccent: Color?
 
     @ObservationIgnored private let runner = AppleScriptRunner()
     @ObservationIgnored private let artworkCache = ArtworkCache()
@@ -221,18 +224,20 @@ final class SpotifyService: SpotifyServicing {
         guard let url else {
             artwork = nil
             artworkTint = nil
+            artworkAccent = nil
             return
         }
         Task {
             let data = await artworkCache.data(for: url)
-            let tint = await Task.detached(priority: .utility) {
-                data.flatMap(ArtworkTint.tint(from:))
+            let (tint, accent) = await Task.detached(priority: .utility) {
+                (data.flatMap(ArtworkTint.tint(from:)), data.flatMap(ArtworkTint.accent(from:)))
             }.value
             // Ignore a late result if the track changed meanwhile.
             guard artworkURL == url else { return }
             // Set together, so artwork, background and clock tint crossfade as one.
             artwork = data.flatMap(NSImage.init(data:))
             artworkTint = tint.map { Color(red: $0.red, green: $0.green, blue: $0.blue) }
+            artworkAccent = accent.map { Color(red: $0.red, green: $0.green, blue: $0.blue) }
         }
     }
 
@@ -372,6 +377,7 @@ final class FakeSpotifyService: SpotifyServicing {
     var authorization: SpotifyAuthorization
     var artwork: NSImage?
     var artworkTint: Color? = Color(red: 0.85, green: 0.92, blue: 1.0)
+    var artworkAccent: Color? = Color(red: 0.3, green: 0.6, blue: 1.0)
 
     init(
         playback: SpotifyPlayback = SpotifyPlayback(

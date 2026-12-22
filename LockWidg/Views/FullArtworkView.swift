@@ -34,7 +34,7 @@ struct FullPlayerControls: View {
 
     var body: some View {
         let track = spotify.playback.track
-        let tint = PlayerTint.color(from: spotify.artworkTint)
+        let tint = PlayerTint.color(from: spotify.artworkAccent)
         let side = 22 * scale
 
         VStack(spacing: 0) {

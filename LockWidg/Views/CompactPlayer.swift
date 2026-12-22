@@ -15,7 +15,7 @@ struct CompactPlayer: View {
     var body: some View {
         let track = spotify.playback.track
         let side = AmbientLayout.thumbnailSide * scale
-        let tint = PlayerTint.color(from: spotify.artworkTint)
+        let tint = PlayerTint.color(from: spotify.artworkAccent)
 
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 11 * scale) {
@@ -123,17 +123,17 @@ struct PausedContent: ViewModifier {
     }
 }
 
-/// The artwork's colour for the small player's progress bar, waveform and
-/// loop button: vivid enough to read as the artwork's colour, and bright
-/// enough to stand out on the dark glass.
+/// The cover's dominant colour for the players' progress bar, waveform and
+/// loop button. The hue and saturation are the cover's own; only dark
+/// colours are lifted, so they stay visible on the dark glass. Covers with
+/// no real colour give white.
 enum PlayerTint {
-    static func color(from artwork: Color?) -> Color {
-        guard let artwork else { return .white }
-        let resolved = NSColor(artwork).usingColorSpace(.sRGB) ?? .white
+    static func color(from accent: Color?) -> Color {
+        guard let accent else { return .white }
+        let resolved = NSColor(accent).usingColorSpace(.sRGB) ?? .white
         var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
         resolved.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
-        // Grey artwork stays white rather than a muddy grey.
         guard saturation > 0.08 else { return .white }
-        return Color(hue: hue, saturation: min(max(saturation * 1.6, 0.45), 0.75), brightness: max(brightness, 0.95))
+        return Color(hue: hue, saturation: saturation, brightness: max(brightness, 0.85))
     }
 }
