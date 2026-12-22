@@ -47,7 +47,7 @@ struct FullPlayerControls: View {
             .lineLimit(1)
             .modifier(PausedContent())
 
-            ProgressRow(spotify: spotify, scale: scale)
+            ProgressRow(spotify: spotify, scale: scale, tint: PlayerTint.color(from: spotify.artworkTint))
                 .padding(.top, 6 * scale)
 
             TransportControls(spotify: spotify, scale: scale, symbolSize: 20)

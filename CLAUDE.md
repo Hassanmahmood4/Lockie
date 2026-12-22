@@ -106,6 +106,7 @@ It must look like an app Apple would ship with macOS 26.
 - The artwork's bottom edge stays at 550. It is about 380 square, and shrinks as the clock grows. It is never smaller than 200.
 - Background: the same artwork, filling the screen, softly blurred with richer colour and a vignette (lighter around the big artwork), plus a soft glow of the artwork behind it.
 - Controls: glass panel of 340 x 142, corner radius 34, top edge at 574 (bottom 716, just above the system lock screen message), with no thumbnail. Moved up from 624 at the user's request: it covered the password area on the lock screen.
+- The progress bar's played part takes the artwork's colour, as in the compact player (`PlayerTint`).
 - Weather and battery sit beside the date, on one line.
 - Transition: about 0.55 seconds, one continuous movement of the same artwork using `matchedGeometryEffect`. With Reduce Motion on, crossfade instead.
 - A track change crossfades artwork, background and clock tint together.
