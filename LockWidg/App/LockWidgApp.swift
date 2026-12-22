@@ -17,7 +17,9 @@ private struct MenuBarMenu: View {
 
     var body: some View {
         Button("Show LockWidg") { appDelegate.showOverlay() }
-            .keyboardShortcut(GlobalShortcut.Combo.standard.swiftUIShortcut)
+            .keyboardShortcut(appDelegate.settings.shortcut.swiftUIShortcut)
+        Button("Settings…") { appDelegate.showSettings() }
+            .keyboardShortcut(",")
 
         switch appDelegate.spotify.authorization {
         case .granted:

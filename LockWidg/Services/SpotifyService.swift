@@ -1,13 +1,17 @@
 import AppKit
 import Carbon
+import ImageIO
 import Observation
 import OSLog
+import SwiftUI
 
 @MainActor
 protocol SpotifyServicing: AnyObject, Observable {
     var playback: SpotifyPlayback { get }
     var authorization: SpotifyAuthorization { get }
     var artwork: NSImage? { get }
+    /// A light colour taken from the artwork, for the clock in the full view.
+    var artworkTint: Color? { get }
 
     /// Call while a view shows Spotify. Listening and polling run only
     /// between the first begin and the last end.
@@ -34,6 +38,7 @@ final class SpotifyService: SpotifyServicing {
     private(set) var playback = SpotifyPlayback.notRunning
     private(set) var authorization: SpotifyAuthorization
     private(set) var artwork: NSImage?
+    private(set) var artworkTint: Color?
 
     @ObservationIgnored private let runner = AppleScriptRunner()
     @ObservationIgnored private let artworkCache = ArtworkCache()
@@ -184,13 +189,19 @@ final class SpotifyService: SpotifyServicing {
         artworkURL = url
         guard let url else {
             artwork = nil
+            artworkTint = nil
             return
         }
         Task {
             let data = await artworkCache.data(for: url)
+            let tint = await Task.detached(priority: .utility) {
+                data.flatMap(ArtworkTint.tint(from:))
+            }.value
             // Ignore a late result if the track changed meanwhile.
             guard artworkURL == url else { return }
+            // Set together, so artwork, background and clock tint crossfade as one.
             artwork = data.flatMap(NSImage.init(data:))
+            artworkTint = tint.map { Color(red: $0.red, green: $0.green, blue: $0.blue) }
         }
     }
 
@@ -317,6 +328,7 @@ final class FakeSpotifyService: SpotifyServicing {
     var playback: SpotifyPlayback
     var authorization: SpotifyAuthorization
     var artwork: NSImage?
+    var artworkTint: Color? = Color(red: 0.85, green: 0.92, blue: 1.0)
 
     init(
         playback: SpotifyPlayback = SpotifyPlayback(

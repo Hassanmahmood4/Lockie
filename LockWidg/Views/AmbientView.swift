@@ -1,39 +1,235 @@
 import SwiftUI
 
-/// Draws the full-screen view. Knows nothing about windows: OverlayWindow and,
-/// later, LockScreenHost both host it.
-///
-/// Placeholder: the date and time, and Spotify as plain text. The real clock
-/// comes in step 5 and the players in step 4.
-struct AmbientView: View {
+/// Everything AmbientView reads. Shared by every host.
+@MainActor
+struct AmbientServices {
     let spotify: any SpotifyServicing
+    let wallpaper: any WallpaperServicing
+    let battery: any BatteryServicing
+    let weather: any WeatherServicing
+    let settings: AppSettings
+    let state: AmbientState
 
-    var body: some View {
-        GeometryReader { geometry in
-            let scale = min(geometry.size.width / 1440, geometry.size.height / 900)
+    func beginObserving() {
+        spotify.beginObserving()
+        battery.beginObserving()
+        weather.beginObserving()
+        wallpaper.refresh()
+    }
 
-            // Updates once a minute, on the minute.
-            TimelineView(.everyMinute) { context in
-                VStack(spacing: 8 * scale) {
-                    Text(context.date, format: .dateTime.weekday(.wide).month(.wide).day())
-                        .font(.system(size: 24 * scale, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.8))
-                    Text(context.date, format: .dateTime.hour().minute())
-                        .font(.system(size: 140 * scale, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                    SpotifyDebugView(spotify: spotify, scale: scale)
-                        .padding(.top, 24 * scale)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .background(.black)
-        .ignoresSafeArea()
+    func endObserving() {
+        spotify.endObserving()
+        battery.endObserving()
+        weather.endObserving()
     }
 }
 
+enum AmbientContext {
+    /// Full screen on the unlocked Mac: draws the wallpaper itself.
+    case overlay
+    /// On the lock screen: the system wallpaper shows through.
+    case lockScreen
+    /// Small live copy in Settings.
+    case preview
+}
+
+/// Draws the full-screen view. Knows nothing about windows: OverlayWindow and
+/// LockScreenHost both host it.
+struct AmbientView: View {
+    let services: AmbientServices
+    let context: AmbientContext
+    /// Settings and the editor show one layout regardless of the last one used.
+    var forcedLayout: PlayerLayout?
+
+    @Namespace private var artworkNamespace
+    @Namespace private var glassNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var spotify: any SpotifyServicing { services.spotify }
+    private var state: AmbientState { services.state }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let layout = AmbientLayout(size: geometry.size)
+            let scale = layout.scale
+            let mode = state.mode(for: spotify.playback, authorization: spotify.authorization)
+            let playerLayout = forcedLayout ?? state.playerLayout
+            let showsFull = mode != .clock && playerLayout == .full
+            // When only the clock shows, a forced Big View still previews its own clock.
+            let clockLayout: PlayerLayout = showsFull || (mode == .clock && forcedLayout == .full) ? .full : .compact
+            let clockSettings = services.settings.clock(for: clockLayout)
+            let clockBottom = ClockBlock.bottom(
+                settings: clockSettings,
+                layout: clockLayout,
+                weather: services.weather,
+                battery: services.battery
+            )
+
+            ZStack(alignment: .top) {
+                background(showsFull: showsFull, scale: scale)
+
+                ClockBlock(
+                    settings: clockSettings,
+                    layout: clockLayout,
+                    tint: spotify.artworkTint ?? .white,
+                    weather: services.weather,
+                    battery: services.battery,
+                    scale: scale
+                )
+                .id(clockLayout)
+                .transition(.opacity)
+                .padding(.top, AmbientLayout.clockTop * scale)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+                if case .player(let dimmed) = mode {
+                    players(showsFull: showsFull, clockBottom: clockBottom, scale: scale)
+                        .opacity(dimmed ? 0.5 : 1)
+                        .animation(.easeInOut(duration: 0.4), value: dimmed)
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .animation(.easeInOut(duration: 0.5), value: mode)
+        }
+        .ignoresSafeArea()
+        .environment(\.colorScheme, .dark)
+        .onChange(of: spotify.playback.state, initial: true) { _, newState in
+            state.playbackStateChanged(newState)
+        }
+    }
+
+    // MARK: Background
+
+    @ViewBuilder
+    private func background(showsFull: Bool, scale: CGFloat) -> some View {
+        ZStack {
+            if context != .lockScreen {
+                WallpaperView(wallpaper: services.wallpaper)
+            }
+            if showsFull {
+                ArtworkBackground(image: spotify.artwork, scale: scale)
+                    .mask {
+                        if context == .lockScreen {
+                            PasswordHole(scale: scale).fill(style: FillStyle(eoFill: true))
+                        } else {
+                            Rectangle()
+                        }
+                    }
+                    .transition(.opacity)
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    // MARK: Players
+
+    private var transition: Animation {
+        reduceMotion ? .easeInOut(duration: 0.35) : .smooth(duration: 0.55)
+    }
+
+    private func setLayout(_ layout: PlayerLayout) {
+        guard forcedLayout == nil else { return }
+        withAnimation(transition) { state.playerLayout = layout }
+    }
+
+    @ViewBuilder
+    private func players(showsFull: Bool, clockBottom: CGFloat, scale: CGFloat) -> some View {
+        GlassEffectContainer(spacing: 40 * scale) {
+            ZStack(alignment: .top) {
+                if showsFull {
+                    let side = AmbientLayout.artworkSide(clockBottom: clockBottom)
+
+                    LargeArtwork(
+                        spotify: spotify,
+                        scale: scale,
+                        side: side,
+                        artworkNamespace: artworkNamespace,
+                        matchesArtwork: !reduceMotion
+                    ) { setLayout(.compact) }
+                    .padding(.top, (AmbientLayout.artworkBottom - side) * scale)
+                    .transition(reduceMotion ? .opacity : .identity)
+
+                    FullPlayerControls(spotify: spotify, scale: scale, glassNamespace: glassNamespace)
+                        .padding(.top, AmbientLayout.fullPanelTop * scale)
+                        .transition(.opacity)
+                } else {
+                    CompactPlayer(
+                        spotify: spotify,
+                        scale: scale,
+                        artworkNamespace: artworkNamespace,
+                        glassNamespace: glassNamespace,
+                        matchesArtwork: !reduceMotion
+                    ) { setLayout(.full) }
+                    .padding(.top, AmbientLayout.compactPanelTop(clockBottom: clockBottom) * scale)
+                    .transition(.opacity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+}
+
+/// The desktop picture, fitted the way macOS fits it.
+struct WallpaperView: View {
+    let wallpaper: any WallpaperServicing
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color(nsColor: wallpaper.fillColor)
+                if let image = wallpaper.image {
+                    switch wallpaper.scaling {
+                    case .fill:
+                        Image(decorative: image, scale: 1)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    case .fit:
+                        Image(decorative: image, scale: 1)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                    case .stretch:
+                        Image(decorative: image, scale: 1)
+                            .resizable()
+                    case .center:
+                        Image(decorative: image, scale: NSScreen.screens.first?.backingScaleFactor ?? 2)
+                    }
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+#if DEBUG
 #Preview {
-    AmbientView(spotify: FakeSpotifyService())
-        .frame(width: 1440, height: 900)
+    let settings = AppSettings(defaults: UserDefaults(suiteName: "preview")!)
+    AmbientView(
+        services: AmbientServices(
+            spotify: FakeSpotifyService(),
+            wallpaper: WallpaperService(),
+            battery: FakeBatteryService(),
+            weather: FakeWeatherService(),
+            settings: settings,
+            state: AmbientState(settings: settings)
+        ),
+        context: .preview
+    )
+    .frame(width: 1440, height: 900)
+}
+#endif
+
+/// The whole screen with a rounded hole where the password field sits, so the
+/// lock screen background never hides it.
+private struct PasswordHole: Shape {
+    let scale: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let hole = AmbientLayout(size: rect.size).passwordHole
+        let radius = AmbientLayout.passwordHoleRadius * scale
+        var path = Path(rect)
+        path.addRoundedRect(in: hole, cornerSize: CGSize(width: radius, height: radius))
+        return path
+    }
 }

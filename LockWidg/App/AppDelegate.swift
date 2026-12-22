@@ -3,21 +3,86 @@ import OSLog
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    let settings = AppSettings()
     let spotify = SpotifyService()
-    private lazy var overlay = OverlayWindowController(spotify: spotify)
+    private let wallpaper = WallpaperService()
+    private let battery = BatteryService()
+    private lazy var weather = WeatherService(settings: settings)
+    private lazy var ambientState = AmbientState(settings: settings)
+    private lazy var services = AmbientServices(
+        spotify: spotify,
+        wallpaper: wallpaper,
+        battery: battery,
+        weather: weather,
+        settings: settings,
+        state: ambientState
+    )
+    private lazy var overlay = OverlayWindowController(services: services)
+    private lazy var settingsWindow = SettingsWindowController(
+        services: services,
+        actions: SettingsActions(
+            requestSpotifyAccess: { [weak self] in self?.requestSpotifyAccess() },
+            editOnScreen: { [weak self] layout in self?.editOnScreen(layout) }
+        )
+    )
+    private lazy var screenEditor = ScreenEditorController(services: services)
+    private lazy var lockScreen = LockScreenHost(services: services)
+    private lazy var idleMonitor = IdleMonitor { [weak self] in self?.overlay.show() }
     private var shortcut: GlobalShortcut?
+    private var registeredCombo: GlobalShortcut.Combo?
     private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "App")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let shortcut = GlobalShortcut { [weak self] in self?.overlay.toggle() }
-        if !shortcut.register(.standard) {
-            logger.error("Could not register the global shortcut \(GlobalShortcut.Combo.standard.displayString, privacy: .public)")
+        shortcut = GlobalShortcut { [weak self] in
+            guard let self, !self.screenEditor.isShown else { return }
+            self.overlay.toggle()
         }
-        self.shortcut = shortcut
+        registerShortcut()
+        watchSettings()
+
+        overlay.onVisibilityChange = { [weak self] shown in
+            guard let self else { return }
+            // Idle start only waits while the view is closed.
+            if shown { idleMonitor.stop() } else { idleMonitor.start(minutes: settings.idleStartMinutes) }
+        }
+        idleMonitor.start(minutes: settings.idleStartMinutes)
+
+        lockScreen.onLock = { [weak self] in
+            // The editor would sit uselessly behind the lock screen.
+            self?.screenEditor.hide()
+        }
+        lockScreen.start()
+
+        if !settings.hasLaunchedBefore {
+            settings.hasLaunchedBefore = true
+            settingsWindow.show(section: .general)
+        }
+
+        #if DEBUG
+        // For checking views during development: open the view at launch.
+        if CommandLine.arguments.contains("--show-overlay") {
+            overlay.show()
+        }
+        if CommandLine.arguments.contains("--show-settings") {
+            settingsWindow.show()
+        }
+        if CommandLine.arguments.contains("--show-editor") {
+            editOnScreen(.compact)
+        }
+        #endif
     }
 
     func showOverlay() {
         overlay.show()
+    }
+
+    func showSettings() {
+        settingsWindow.show()
+    }
+
+    func editOnScreen(_ layout: PlayerLayout) {
+        overlay.hide()
+        screenEditor.show(layout: layout)
     }
 
     /// Shows macOS's permission dialog. Spotify must be running, or macOS
@@ -33,5 +98,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApplication.shared.activate()
         Task { await spotify.requestAuthorization() }
+    }
+
+    // MARK: Settings changes
+
+    private func registerShortcut() {
+        let combo = settings.shortcut
+        guard combo != registeredCombo else { return }
+        if shortcut?.register(combo) == true {
+            registeredCombo = combo
+        } else {
+            logger.error("Could not register the global shortcut \(combo.displayString, privacy: .public)")
+            NSSound.beep()
+            // Keep the last shortcut that worked.
+            if let registeredCombo, registeredCombo != combo {
+                shortcut?.register(registeredCombo)
+                settings.shortcut = registeredCombo
+            }
+        }
+    }
+
+    private func watchSettings() {
+        withObservationTracking {
+            _ = settings.shortcut
+            _ = settings.idleStartMinutes
+            _ = settings.showOnLockScreen
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                if !self.settings.showOnLockScreen { self.lockScreen.remove() }
+                self.registerShortcut()
+                if !self.overlay.isShown {
+                    self.idleMonitor.start(minutes: self.settings.idleStartMinutes)
+                }
+                self.watchSettings()
+            }
+        }
     }
 }

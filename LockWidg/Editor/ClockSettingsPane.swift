@@ -1,0 +1,168 @@
+import SwiftUI
+
+/// Small Player or Big View: live preview and that view's clock settings.
+struct ClockSettingsPane: View {
+    let layout: PlayerLayout
+    let services: AmbientServices
+    let actions: SettingsActions
+
+    private var settings: AppSettings { services.settings }
+
+    private func binding<Value>(_ keyPath: WritableKeyPath<ClockSettings, Value>) -> Binding<Value> {
+        Binding(
+            get: { settings.clock(for: layout)[keyPath: keyPath] },
+            set: { newValue in
+                var clock = settings.clock(for: layout)
+                clock[keyPath: keyPath] = newValue
+                settings.setClock(clock, for: layout)
+            }
+        )
+    }
+
+    var body: some View {
+        let clock = settings.clock(for: layout)
+
+        Form {
+            Section {
+                AmbientView(services: services, context: .preview, forcedLayout: layout)
+                    .aspectRatio(16 / 10, contentMode: .fit)
+                    .clipShape(.rect(cornerRadius: 12))
+                    .allowsHitTesting(false)
+                    .accessibilityLabel("Preview")
+                    .listRowInsets(EdgeInsets())
+            }
+
+            Section("Clock") {
+                StyleRow(selection: binding(\.style))
+                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+
+                LabeledContent("Size") {
+                    Slider(value: binding(\.size), in: ClockSettings.sizeRange(for: layout)) {
+                        Text("Size")
+                    } minimumValueLabel: {
+                        Image(systemName: "textformat.size.smaller")
+                    } maximumValueLabel: {
+                        Image(systemName: "textformat.size.larger")
+                    }
+                    .labelsHidden()
+                }
+
+                Picker("Material", selection: binding(\.material)) {
+                    ForEach(ClockMaterial.allCases) { material in
+                        Text(material.title).tag(material)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                LabeledContent("Colour") {
+                    ColorSwatches(selection: binding(\.color), layout: layout)
+                }
+            }
+
+            Section("Show") {
+                Toggle("Weather", isOn: binding(\.showsWeather))
+                if services.battery.hasBattery {
+                    Toggle("Battery", isOn: binding(\.showsBattery))
+                }
+            }
+
+            Section {
+                HStack {
+                    Button("Reset") { settings.resetClock(for: layout) }
+                        .disabled(clock == .defaults(for: layout))
+                    Spacer()
+                    Button("Edit on Screen") { actions.editOnScreen(layout) }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// One button per clock style, each drawn in its own style.
+private struct StyleRow: View {
+    @Binding var selection: ClockStyle
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(ClockStyle.allCases) { style in
+                Button {
+                    selection = style
+                } label: {
+                    VStack(spacing: 6) {
+                        StyleSample(style: style)
+                            .frame(height: 34)
+                        Text(style.title)
+                            .font(.caption)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(selection == style ? Color.accentColor.opacity(0.18) : Color.clear)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(selection == style ? Color.accentColor : Color.secondary.opacity(0.3))
+                    )
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(style.title)
+                .accessibilityAddTraits(selection == style ? .isSelected : [])
+            }
+        }
+    }
+}
+
+private struct StyleSample: View {
+    let style: ClockStyle
+
+    var body: some View {
+        var settings = ClockSettings(size: 60)
+        settings.style = style
+        settings.height = style == .stretch ? 1.6 : 1
+        let glyphs = ClockGlyphCache.shared.glyphs(for: ClockGlyphBuilder.referenceDate, settings: settings, maxHeight: 200)
+        return GlyphShape(glyphs: glyphs)
+            .fill(.primary)
+            .aspectRatio(glyphs.size.width / max(glyphs.size.height, 1), contentMode: .fit)
+    }
+}
+
+private struct ColorSwatches: View {
+    @Binding var selection: ClockColor
+    let layout: PlayerLayout
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(ClockColor.allCases) { color in
+                Button {
+                    selection = color
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(color.color(automatic: .white))
+                            .overlay(Circle().strokeBorder(.black.opacity(0.15)))
+                        if color == .automatic {
+                            Image(systemName: "wand.and.stars")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.black.opacity(0.7))
+                        }
+                    }
+                    .frame(width: 22, height: 22)
+                    .padding(3)
+                    .overlay(
+                        Circle().strokeBorder(Color.accentColor, lineWidth: selection == color ? 2 : 0)
+                    )
+                }
+                .buttonStyle(.plain)
+                .help(color == .automatic
+                      ? (layout == .full ? "Automatic: tinted by the artwork" : "Automatic: white")
+                      : color.title)
+                .accessibilityLabel(color.title)
+                .accessibilityAddTraits(selection == color ? .isSelected : [])
+            }
+        }
+    }
+}

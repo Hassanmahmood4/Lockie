@@ -5,7 +5,7 @@ import SwiftUI
 /// Accessibility permission. Event driven: no polling.
 @MainActor
 final class GlobalShortcut {
-    struct Combo: Equatable, Sendable {
+    struct Combo: Codable, Equatable, Sendable {
         /// A virtual key code, such as kVK_ANSI_L.
         var keyCode: UInt32
         /// Carbon modifier flags: controlKey, optionKey, shiftKey, cmdKey.
@@ -34,6 +34,11 @@ final class GlobalShortcut {
             if modifiers & UInt32(cmdKey) != 0 { flags.insert(.command) }
             let character = (Self.keyNames[Int(keyCode)] ?? "?").lowercased().first ?? "?"
             return KeyboardShortcut(KeyEquivalent(character), modifiers: flags)
+        }
+
+        /// Letters and digits only.
+        static func isSupported(keyCode: UInt16) -> Bool {
+            keyNames[Int(keyCode)] != nil
         }
 
         private static let keyNames: [Int: String] = [

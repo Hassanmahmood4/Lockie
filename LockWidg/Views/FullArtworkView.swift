@@ -1,0 +1,58 @@
+import SwiftUI
+
+/// The large artwork. Its bottom edge stays at 600.
+struct LargeArtwork: View {
+    let spotify: any SpotifyServicing
+    let scale: CGFloat
+    let side: CGFloat
+    let artworkNamespace: Namespace.ID
+    let matchesArtwork: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            ArtworkImage(image: spotify.artwork, cornerRatio: 0.06)
+                .matchedArtwork(id: "artwork", in: artworkNamespace, enabled: matchesArtwork)
+                .frame(width: side * scale, height: side * scale)
+                .shadow(color: .black.opacity(0.35), radius: 30 * scale, y: 12 * scale)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Show small player")
+    }
+}
+
+/// The smaller glass panel under the large artwork, with no thumbnail.
+struct FullPlayerControls: View {
+    let spotify: any SpotifyServicing
+    let scale: CGFloat
+    let glassNamespace: Namespace.ID
+
+    var body: some View {
+        let track = spotify.playback.track
+
+        VStack(spacing: 0) {
+            VStack(spacing: 2 * scale) {
+                Text(track?.name.nonEmpty ?? "Unknown Track")
+                    .font(.system(size: 15 * scale, weight: .semibold))
+                    .foregroundStyle(.primary)
+                Text(track?.artist.nonEmpty ?? "Unknown Artist")
+                    .font(.system(size: 13 * scale))
+                    .foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+
+            ProgressRow(spotify: spotify, scale: scale)
+                .padding(.top, 6 * scale)
+
+            TransportControls(spotify: spotify, scale: scale, symbolSize: 20)
+        }
+        .padding(.horizontal, 20 * scale)
+        .padding(.vertical, 14 * scale)
+        .frame(
+            width: AmbientLayout.fullPanelSize.width * scale,
+            height: AmbientLayout.fullPanelSize.height * scale
+        )
+        .glassEffect(.clear.tint(.black.opacity(0.34)), in: .rect(cornerRadius: AmbientLayout.fullPanelRadius * scale))
+        .glassEffectID("panel", in: glassNamespace)
+    }
+}

@@ -1,0 +1,151 @@
+import SwiftUI
+
+/// Elapsed time, a progress bar that seeks when dragged, and remaining time.
+struct ProgressRow: View {
+    let spotify: any SpotifyServicing
+    let scale: CGFloat
+
+    @State private var dragFraction: Double?
+
+    var body: some View {
+        let playback = spotify.playback
+        let duration = playback.track?.duration ?? 0
+        // Ticks once a second while playing. A periodic schedule wakes only at
+        // its entries; an animation schedule would run every frame.
+        let paused = playback.state != .playing || dragFraction != nil
+        let interval: TimeInterval = paused ? 86_400 : 1
+
+        TimelineView(.periodic(from: playback.positionDate, by: interval)) { context in
+            let position = dragFraction.map { $0 * duration } ?? playback.position(at: context.date)
+            let times = PlayerTime(position: position, duration: duration)
+
+            HStack(spacing: 10 * scale) {
+                Text(times.elapsed)
+                    .frame(width: 44 * scale, alignment: .leading)
+                ProgressBar(
+                    fraction: duration > 0 ? position / duration : 0,
+                    scale: scale,
+                    dragFraction: $dragFraction
+                ) { fraction in
+                    Task { await spotify.seek(to: fraction * duration) }
+                }
+                .disabled(duration <= 0)
+                Text(times.remaining)
+                    .frame(width: 44 * scale, alignment: .trailing)
+            }
+            .font(.system(size: 12 * scale, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Elapsed and remaining labels that always add up to the track length.
+struct PlayerTime: Equatable {
+    let elapsed: String
+    let remaining: String
+
+    init(position: TimeInterval, duration: TimeInterval) {
+        let total = max(0, Int(duration.rounded()))
+        let done = min(max(0, Int(position.rounded(.down))), total)
+        elapsed = Self.format(done)
+        remaining = "-" + Self.format(total - done)
+    }
+
+    static func format(_ seconds: Int) -> String {
+        let hours = seconds / 3600
+        let minutes = (seconds % 3600) / 60
+        let rest = seconds % 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, rest)
+            : String(format: "%d:%02d", minutes, rest)
+    }
+}
+
+private struct ProgressBar: View {
+    let fraction: Double
+    let scale: CGFloat
+    @Binding var dragFraction: Double?
+    let onSeek: (Double) -> Void
+
+    @State private var isHovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = max(geometry.size.width, 1)
+            let shown = min(max(dragFraction ?? fraction, 0), 1)
+            let active = dragFraction != nil || isHovering
+            let barHeight = (active ? 10 : 6) * scale
+
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.22))
+                Capsule().fill(.white.opacity(0.9))
+                    .frame(width: max(barHeight, width * shown))
+            }
+            .frame(height: barHeight)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard isEnabled else { return }
+                        dragFraction = min(max(value.location.x / width, 0), 1)
+                    }
+                    .onEnded { value in
+                        guard isEnabled else { return }
+                        let target = min(max(value.location.x / width, 0), 1)
+                        onSeek(target)
+                        // Keep the dragged spot until Spotify confirms it.
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(400))
+                            dragFraction = nil
+                        }
+                    }
+            )
+            .onHover { isHovering = $0 }
+            .animation(.easeOut(duration: 0.15), value: active)
+        }
+        .frame(height: 20 * scale)
+        .accessibilityElement()
+        .accessibilityLabel("Playback position")
+        .accessibilityValue("\(Int(fraction * 100)) percent")
+    }
+}
+
+/// Previous, play/pause and next.
+struct TransportControls: View {
+    let spotify: any SpotifyServicing
+    let scale: CGFloat
+    var symbolSize: CGFloat = 24
+
+    var body: some View {
+        let isPlaying = spotify.playback.state == .playing
+
+        HStack(spacing: 40 * scale) {
+            button("Previous", symbol: "backward.fill") { await spotify.previousTrack() }
+            button(isPlaying ? "Pause" : "Play", symbol: isPlaying ? "pause.fill" : "play.fill", large: true) {
+                await spotify.playPause()
+            }
+            .contentTransition(.symbolEffect(.replace))
+            button("Next", symbol: "forward.fill") { await spotify.nextTrack() }
+        }
+        .foregroundStyle(.primary)
+    }
+
+    private func button(
+        _ title: String,
+        symbol: String,
+        large: Bool = false,
+        action: @escaping @MainActor () async -> Void
+    ) -> some View {
+        Button(title, systemImage: symbol) {
+            Task { await action() }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.plain)
+        .font(.system(size: symbolSize * scale * (large ? 1.25 : 1)))
+        .frame(width: 44 * scale, height: 44 * scale)
+        .contentShape(Rectangle())
+    }
+}

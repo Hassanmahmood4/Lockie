@@ -231,6 +231,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Check energy use in Activity Monitor's Energy tab at the end of each step that adds ongoing work.
 - No timers or animations while nothing is visible.
 - Clock updates once a minute, on the minute.
+- For `TimelineView`, use `.everyMinute` or `.periodic`. `.animation(minimumInterval:)` still runs every frame: it cost 26% CPU in the player.
 - Artwork cache limited to 50 MB.
 
 ## Build order
