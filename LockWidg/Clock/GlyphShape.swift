@@ -80,7 +80,13 @@ enum ClockGlyphBuilder {
                 size: CGSize(width: width, height: top.size.height + spacing + bottom.size.height)
             ).fitting(maxHeight: maxHeight)
 
-        case .standard, .serif, .tall, .quiet:
+        case .standard:
+            // Like the Mac's own lock screen clock: proportional digits,
+            // set a little tighter than text.
+            return textGlyphs("\(hours):\(minutes)", font: Self.font(for: .standard, size: size), tracking: -0.025 * size)
+                .fitting(maxHeight: maxHeight)
+
+        case .serif, .tall, .quiet:
             return textGlyphs("\(hours):\(minutes)", font: Self.font(for: settings.style, size: size))
                 .fitting(maxHeight: maxHeight)
         }
@@ -99,7 +105,10 @@ enum ClockGlyphBuilder {
             base = NSFont.systemFont(ofSize: size, weight: .ultraLight)
         case .stack:
             base = NSFont.systemFont(ofSize: size, weight: .bold)
-        case .standard, .stretch, .dial:
+        case .standard:
+            // Proportional digits, as the system clock uses.
+            return NSFont.systemFont(ofSize: size, weight: .semibold)
+        case .stretch, .dial:
             base = NSFont.systemFont(ofSize: size, weight: .semibold)
         }
         let monospaced = base.fontDescriptor.addingAttributes([
@@ -112,8 +121,8 @@ enum ClockGlyphBuilder {
     }
 
     /// Glyph outlines from Core Text, trimmed to their ink.
-    static func textGlyphs(_ text: String, font: NSFont) -> ClockGlyphs {
-        let attributed = NSAttributedString(string: text, attributes: [.font: font])
+    static func textGlyphs(_ text: String, font: NSFont, tracking: CGFloat = 0) -> ClockGlyphs {
+        let attributed = NSAttributedString(string: text, attributes: [.font: font, .kern: tracking])
         let line = CTLineCreateWithAttributedString(attributed)
         let combined = CGMutablePath()
 
