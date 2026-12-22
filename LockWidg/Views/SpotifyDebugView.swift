@@ -12,9 +12,9 @@ struct SpotifyDebugView: View {
             switch spotify.authorization {
             case .denied:
                 Text("LockWidg is not allowed to control Spotify. Choose Open Automation Settings in the LockWidg menu.")
-            case .notDetermined:
+            case .unknown:
                 Text("Choose Allow Spotify Access in the LockWidg menu.")
-            case .unknown, .granted:
+            case .granted:
                 details
             }
         }

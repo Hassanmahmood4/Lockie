@@ -8,10 +8,10 @@ enum SpotifyPlayerState: String, Sendable {
 }
 
 enum SpotifyAuthorization: Sendable {
-    /// Not checked yet, or Spotify was not running when we checked.
+    /// The user has not allowed access through LockWidg yet. No scripts are
+    /// sent on our own in this state, so macOS never shows its dialog
+    /// unexpectedly, for example behind the full-screen view.
     case unknown
-    /// macOS has not asked the user yet.
-    case notDetermined
     case granted
     case denied
 }

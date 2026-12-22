@@ -14,8 +14,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             logger.error("Could not register the global shortcut \(GlobalShortcut.Combo.standard.displayString, privacy: .public)")
         }
         self.shortcut = shortcut
-
-        Task { await spotify.checkAuthorization() }
     }
 
     func showOverlay() {

@@ -25,7 +25,7 @@ private struct MenuBarMenu: View {
         case .denied:
             Divider()
             Button("Open Automation Settings…") { SpotifyService.openAutomationSettings() }
-        case .unknown, .notDetermined:
+        case .unknown:
             Divider()
             Button("Allow Spotify Access…") { appDelegate.requestSpotifyAccess() }
         }

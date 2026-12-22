@@ -14,7 +14,6 @@ protocol SpotifyServicing: AnyObject, Observable {
     func beginObserving()
     func endObserving()
 
-    func checkAuthorization() async
     func requestAuthorization() async
     func playPause() async
     func nextTrack() async
@@ -33,7 +32,7 @@ final class SpotifyService: SpotifyServicing {
     nonisolated static let bundleIdentifier = "com.spotify.client"
 
     private(set) var playback = SpotifyPlayback.notRunning
-    private(set) var authorization = SpotifyAuthorization.unknown
+    private(set) var authorization: SpotifyAuthorization
     private(set) var artwork: NSImage?
 
     @ObservationIgnored private let runner = AppleScriptRunner()
@@ -47,6 +46,14 @@ final class SpotifyService: SpotifyServicing {
     @ObservationIgnored private var isSyncing = false
     @ObservationIgnored private var needsResync = false
     @ObservationIgnored private var artworkURL: URL?
+    @ObservationIgnored private let defaults: UserDefaults
+
+    private static let grantedKey = "spotifyAccessGranted"
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        authorization = defaults.bool(forKey: Self.grantedKey) ? .granted : .unknown
+    }
 
     static var isRunning: Bool {
         !NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).isEmpty
@@ -101,24 +108,25 @@ final class SpotifyService: SpotifyServicing {
 
     // MARK: Permission
 
-    func checkAuthorization() async {
-        await updateAuthorization(ask: false)
-    }
-
+    /// Sends Spotify one real request. The first time, macOS shows its
+    /// permission dialog and the request waits for the answer.
+    ///
+    /// AEDeterminePermissionToAutomateTarget is not used: on macOS 27.2 it
+    /// hung without ever reaching the privacy service.
     func requestAuthorization() async {
-        await updateAuthorization(ask: true)
-        if authorization == .granted { await sync() }
+        guard Self.isRunning else { return }
+        do {
+            try await runner.run(Self.permissionScript)
+            setAuthorization(.granted)
+            await sync()
+        } catch let error as AppleScriptError {
+            handle(error)
+        } catch {}
     }
 
-    private func updateAuthorization(ask: Bool) async {
-        guard Self.isRunning else { return }
-        let status = await runner.automationPermission(bundleIdentifier: Self.bundleIdentifier, ask: ask)
-        switch Int(status) {
-        case Int(noErr): authorization = .granted
-        case Int(errAEEventNotPermitted): authorization = .denied
-        case Int(errAEEventWouldRequireUserConsent): authorization = .notDetermined
-        default: logger.info("Permission check returned \(status)")
-        }
+    private func setAuthorization(_ value: SpotifyAuthorization) {
+        if authorization != value { authorization = value }
+        defaults.set(value == .granted, forKey: Self.grantedKey)
     }
 
     // MARK: Sync
@@ -147,10 +155,9 @@ final class SpotifyService: SpotifyServicing {
             apply(.notRunning)
             return
         }
-        if authorization != .granted {
-            await updateAuthorization(ask: false)
-            guard authorization == .granted else { return }
-        }
+        // Denied is still tried: it fails at once without a dialog, and
+        // succeeds again if the user turns access back on in System Settings.
+        guard authorization != .unknown else { return }
         do {
             let snapshot = try await runner.run(Self.statusScript, transform: SpotifySnapshot.init(descriptor:))
             // Spotify may have quit while the script ran.
@@ -158,6 +165,7 @@ final class SpotifyService: SpotifyServicing {
                 apply(.notRunning)
                 return
             }
+            setAuthorization(.granted)
             apply(SpotifyPlayback(state: snapshot.state, track: snapshot.track, position: snapshot.position, positionDate: .now))
         } catch let error as AppleScriptError {
             handle(error)
@@ -188,7 +196,7 @@ final class SpotifyService: SpotifyServicing {
 
     private func handle(_ error: AppleScriptError) {
         if error.isNotPermitted {
-            authorization = .denied
+            setAuthorization(.denied)
         } else {
             logger.error("Script error \(error.code): \(error.message, privacy: .public)")
         }
@@ -204,17 +212,17 @@ final class SpotifyService: SpotifyServicing {
         updated.positionDate = .now
         updated.state = playback.state == .playing ? .paused : .playing
         playback = updated
-        await command("tell application id \"com.spotify.client\" to playpause")
+        await command(Self.timed("tell application id \"com.spotify.client\" to playpause"))
     }
 
     func nextTrack() async {
         guard canControl else { return }
-        await command("tell application id \"com.spotify.client\" to next track")
+        await command(Self.timed("tell application id \"com.spotify.client\" to next track"))
     }
 
     func previousTrack() async {
         guard canControl else { return }
-        await command("tell application id \"com.spotify.client\" to previous track")
+        await command(Self.timed("tell application id \"com.spotify.client\" to previous track"))
     }
 
     func seek(to seconds: TimeInterval) async {
@@ -225,7 +233,7 @@ final class SpotifyService: SpotifyServicing {
         updated.positionDate = .now
         playback = updated
         let value = String(format: "%.2f", target)
-        await command("tell application id \"com.spotify.client\" to set player position to \(value)", cache: false)
+        await command(Self.timed("tell application id \"com.spotify.client\" to set player position to \(value)"), cache: false)
     }
 
     private var canControl: Bool {
@@ -243,8 +251,15 @@ final class SpotifyService: SpotifyServicing {
         await sync()
     }
 
+    /// No timeout: it waits while macOS shows its permission dialog.
+    private static let permissionScript = """
+    tell application id "com.spotify.client" to return (player state as string)
+    """
+
     /// Every field has its own `try`, so one missing value never hides the rest.
+    /// The timeout keeps an unresponsive Spotify from blocking later scripts.
     private static let statusScript = """
+    with timeout of 5 seconds
     tell application id "com.spotify.client"
         set playerState to ""
         set playerPosition to 0
@@ -280,7 +295,12 @@ final class SpotifyService: SpotifyServicing {
         end try
         return {playerState, playerPosition, trackName, trackArtist, trackAlbum, trackArtwork, trackDuration, trackID}
     end tell
+    end timeout
     """
+
+    private static func timed(_ source: String) -> String {
+        "with timeout of 5 seconds\n\(source)\nend timeout"
+    }
 
     static func openAutomationSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
@@ -321,7 +341,6 @@ final class FakeSpotifyService: SpotifyServicing {
 
     func beginObserving() {}
     func endObserving() {}
-    func checkAuthorization() async {}
     func requestAuthorization() async { authorization = .granted }
     func playPause() async {
         playback.position = playback.position(at: .now)

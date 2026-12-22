@@ -176,6 +176,8 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Move the progress bar locally between syncs.
 - When Spotify plays on another device, track details may be missing. Show what exists and never crash.
 - Keep AppleScript work from blocking animation.
+- Do not use `AEDeterminePermissionToAutomateTarget`. On macOS 27.2 it hung forever, even without asking the user, and never reached tccd. Instead, ask for permission by sending one real script when the user chooses "Allow Spotify Access", and remember the answer. Errors -1743 mean access was denied.
+- Wrap routine scripts in `with timeout of 5 seconds`, so an unresponsive Spotify cannot block the script queue.
 
 ### Lock screen
 

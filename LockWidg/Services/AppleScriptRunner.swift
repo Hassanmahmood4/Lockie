@@ -48,23 +48,6 @@ final class AppleScriptRunner: @unchecked Sendable {
         _ = try await run(source, cache: cache) { _ in true }
     }
 
-    /// Asks macOS whether we may send Apple Events to the app. With `ask`,
-    /// macOS shows its permission dialog if it has not asked before, and this
-    /// waits for the answer.
-    func automationPermission(bundleIdentifier: String, ask: Bool) async -> OSStatus {
-        await withCheckedContinuation { continuation in
-            queue.async {
-                let target = NSAppleEventDescriptor(bundleIdentifier: bundleIdentifier)
-                guard let desc = target.aeDesc else {
-                    continuation.resume(returning: OSStatus(procNotFound))
-                    return
-                }
-                let status = AEDeterminePermissionToAutomateTarget(desc, typeWildCard, typeWildCard, ask)
-                continuation.resume(returning: status)
-            }
-        }
-    }
-
     private func script(for source: String, cache: Bool) -> NSAppleScript? {
         if let script = compiled[source] { return script }
         guard let script = NSAppleScript(source: source) else { return nil }
