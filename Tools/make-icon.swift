@@ -1,4 +1,4 @@
-// Draws the LockWidg app icon: a glossy yellow music note on soft pastel pink.
+// Draws the LockWidg app icon: a vinyl record with a golden label on solid pink.
 //
 // Run from the project folder:
 //   swift Tools/make-icon.swift
@@ -32,52 +32,14 @@ func gradient(_ colors: [CGColor], _ locations: [CGFloat]) -> CGGradient {
     CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray, locations: locations)!
 }
 
-/// A beamed pair of music notes, merged into one clean shape.
-func notePath() -> CGPath {
-    let stem: CGFloat = 40
-    let leftX: CGFloat = 384, rightX: CGFloat = 664
-    let leftTop: CGFloat = 748, rightTop: CGFloat = 804
-    let leftBase: CGFloat = 352, rightBase: CGFloat = 408
-    let beam: CGFloat = 96
-
-    var parts: [CGPath] = []
-
-    // Heads: tilted ovals whose right edge meets the stem.
-    for (stemX, baseY) in [(leftX, leftBase), (rightX, rightBase)] {
-        let w: CGFloat = 172, h: CGFloat = 124
-        let t = CGAffineTransform(translationX: stemX + stem / 2 - w / 2 + 8, y: baseY).rotated(by: -0.42)
-        parts.append(CGPath(ellipseIn: CGRect(x: -w / 2, y: -h / 2, width: w, height: h), transform: [t]))
-    }
-
-    // Stems.
-    // Each starts inside its head and ends inside the beam, so no corner pokes out.
-    for (x, base, top) in [(leftX, leftBase, leftTop), (rightX, rightBase, rightTop)] {
-        let bottom = base + 12, end = top - beam / 2
-        parts.append(CGPath(rect: CGRect(x: x - stem / 2, y: bottom, width: stem, height: end - bottom), transform: nil))
-    }
-
-    // Beam: a slanted band over both stems, with softly rounded corners.
-    let band = CGMutablePath()
-    band.move(to: CGPoint(x: leftX - stem / 2, y: leftTop))
-    band.addLine(to: CGPoint(x: rightX + stem / 2, y: rightTop))
-    band.addLine(to: CGPoint(x: rightX + stem / 2, y: rightTop - beam))
-    band.addLine(to: CGPoint(x: leftX - stem / 2, y: leftTop - beam))
-    band.closeSubpath()
-    parts.append(band)
-
-    // Merge, then grow the outline evenly so every corner is softly rounded.
-    let merged = parts.dropFirst().reduce(parts[0]) { $0.union($1) }
-    return merged.union(merged.copy(strokingWithWidth: 14, lineCap: .round, lineJoin: .round, miterLimit: 1))
-}
-
 func drawIcon(_ ctx: CGContext) {
     let shape = iconShape(in: shapeRect)
 
-    // Soft shadow under the whole icon.
+    // Solid pink background, with a soft shadow under the whole icon.
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 24, color: color(0x6B2340, 0.22))
+    ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 24, color: color(0x5A0A2A, 0.25))
     ctx.addPath(shape)
-    ctx.setFillColor(color(0xF8C8D8))
+    ctx.setFillColor(color(0xF2477E))
     ctx.fillPath()
     ctx.restoreGState()
 
@@ -85,67 +47,63 @@ func drawIcon(_ ctx: CGContext) {
     ctx.addPath(shape)
     ctx.clip()
 
-    // Soft pastel pink, a touch lighter at the top.
-    ctx.drawLinearGradient(
-        gradient([color(0xFFDDE8), color(0xFBC4D6), color(0xF5AFC7)], [0, 0.55, 1]),
-        start: CGPoint(x: 512, y: shapeRect.maxY),
-        end: CGPoint(x: 512, y: shapeRect.minY),
-        options: []
-    )
-    // Gentle light from the top left.
-    ctx.drawRadialGradient(
-        gradient([color(0xFFFFFF, 0.45), color(0xFFFFFF, 0)], [0, 1]),
-        startCenter: CGPoint(x: 330, y: 800), startRadius: 0,
-        endCenter: CGPoint(x: 330, y: 800), endRadius: 560,
-        options: []
-    )
+    let centre = CGPoint(x: 512, y: 512)
+    let radius: CGFloat = 330
+    let disc = CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2)
 
-    let note = notePath()
-
-    // Soft shadow under the note, so it looks slightly raised.
+    // The record, slightly raised.
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -18), blur: 34, color: color(0xB0406E, 0.38))
-    ctx.addPath(note)
-    ctx.setFillColor(color(0xFFC21F))
-    ctx.fillPath()
+    ctx.setShadow(offset: CGSize(width: 0, height: -16), blur: 36, color: color(0x5A0A2A, 0.5))
+    ctx.setFillColor(color(0x17131C))
+    ctx.fillEllipse(in: disc)
     ctx.restoreGState()
 
-    // Glossy yellow: warm gold at the bottom, bright at the top.
-    ctx.saveGState()
-    ctx.addPath(note)
-    ctx.clip()
-    let box = note.boundingBoxOfPath
-    ctx.drawLinearGradient(
-        gradient([color(0xFFE45C), color(0xFFC72C), color(0xF5A30F)], [0, 0.5, 1]),
-        start: CGPoint(x: box.midX, y: box.maxY),
-        end: CGPoint(x: box.midX, y: box.minY),
-        options: []
-    )
-    // Highlight across the upper part.
-    ctx.drawRadialGradient(
-        gradient([color(0xFFFFFF, 0.55), color(0xFFFFFF, 0)], [0, 1]),
-        startCenter: CGPoint(x: box.minX + box.width * 0.35, y: box.maxY - 40), startRadius: 0,
-        endCenter: CGPoint(x: box.minX + box.width * 0.35, y: box.maxY - 40), endRadius: 260,
-        options: []
-    )
-    ctx.restoreGState()
-
-    // A fine light edge on the note.
-    ctx.saveGState()
-    ctx.addPath(note)
-    ctx.setStrokeColor(color(0xFFF3B0, 0.6))
+    // Grooves.
     ctx.setLineWidth(3)
-    ctx.strokePath()
-    ctx.restoreGState()
+    for r in stride(from: CGFloat(134), to: radius - 14, by: 20) {
+        ctx.setStrokeColor(color(0xFFFFFF, 0.07))
+        ctx.strokeEllipse(in: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2))
+    }
 
-    ctx.restoreGState()
-
-    // A thin light edge around the icon.
+    // Two soft sheens across the vinyl, opposite each other.
     ctx.saveGState()
-    ctx.addPath(shape)
-    ctx.setStrokeColor(color(0xFFFFFF, 0.35))
-    ctx.setLineWidth(2)
-    ctx.strokePath()
+    ctx.addEllipse(in: disc)
+    ctx.clip()
+    ctx.translateBy(x: centre.x, y: centre.y)
+    ctx.rotate(by: 0.6)
+    let sheen = gradient(
+        [color(0xFFFFFF, 0), color(0xFFFFFF, 0.16), color(0xFFFFFF, 0)],
+        [0.36, 0.5, 0.64]
+    )
+    ctx.drawLinearGradient(sheen, start: CGPoint(x: -radius, y: 0), end: CGPoint(x: radius, y: 0), options: [])
+    ctx.restoreGState()
+
+    // A thin light rim.
+    ctx.setStrokeColor(color(0xFFFFFF, 0.12))
+    ctx.setLineWidth(3)
+    ctx.strokeEllipse(in: disc.insetBy(dx: 1.5, dy: 1.5))
+
+    // Golden centre label.
+    let labelRadius: CGFloat = 118
+    let label = CGRect(x: centre.x - labelRadius, y: centre.y - labelRadius, width: labelRadius * 2, height: labelRadius * 2)
+    ctx.saveGState()
+    ctx.addEllipse(in: label)
+    ctx.clip()
+    ctx.drawLinearGradient(
+        gradient([color(0xFFD45C), color(0xFF9A3D)], [0, 1]),
+        start: CGPoint(x: centre.x, y: label.maxY),
+        end: CGPoint(x: centre.x, y: label.minY),
+        options: []
+    )
+    ctx.restoreGState()
+    ctx.setStrokeColor(color(0x000000, 0.12))
+    ctx.setLineWidth(3)
+    ctx.strokeEllipse(in: label.insetBy(dx: 1.5, dy: 1.5))
+
+    // Spindle hole.
+    ctx.setFillColor(color(0x17131C))
+    ctx.fillEllipse(in: CGRect(x: centre.x - 16, y: centre.y - 16, width: 32, height: 32))
+
     ctx.restoreGState()
 }
 

@@ -56,7 +56,7 @@ LockWidg/
               ShortcutRecorder, CitySearchField
   Windows/    OverlayWindow (unlocked full screen, plus FullScreenPresence), LockScreenHost (lock screen)
   Assets.xcassets/AppIcon     app icon, generated: do not edit the PNGs by hand
-Tools/make-icon.swift       draws the app icon (yellow note on pastel pink); run `swift Tools/make-icon.swift`, then build
+Tools/make-icon.swift       draws the app icon (vinyl record on solid pink); run `swift Tools/make-icon.swift`, then build
 LockWidgTests/              unit tests
 Spikes/LockScreenTest/      throwaway app from step 1 that proved the lock screen works
 ```
