@@ -1,3 +1,4 @@
+import CoreImage
 import SwiftUI
 
 /// Album artwork that crossfades when the track changes.
@@ -44,27 +45,85 @@ struct ArtworkCorners: Shape {
 }
 
 /// The artwork filling the screen, softly blurred and darkened.
+///
+/// The blur is made once per artwork from a small copy, then scaled up. It
+/// looks the same as blurring the full-screen image, but costs nothing per
+/// frame, so transitions stay smooth and the battery is spared.
 struct ArtworkBackground: View {
     let image: NSImage?
     let scale: CGFloat
 
+    @State private var blurred: CGImage?
+
     var body: some View {
-        // Color.clear takes the offered size; the filled image is drawn in
+        // Color.black takes the offered size; the filled image is drawn in
         // an overlay so it can never grow the layout beyond the screen.
         Color.black
             .overlay {
-                if let image {
-                    Image(nsImage: image)
+                if let blurred {
+                    Image(decorative: blurred, scale: 1)
                         .resizable()
+                        .interpolation(.high)
                         .aspectRatio(contentMode: .fill)
-                        .blur(radius: 60 * scale, opaque: true)
-                        .id(ObjectIdentifier(image))
+                        .id(ObjectIdentifier(blurred))
                         .transition(.opacity)
                 }
             }
             .overlay { Color.black.opacity(AmbientLayout.backgroundDim) }
-        .animation(.easeInOut(duration: 0.6), value: image.map(ObjectIdentifier.init))
-        .clipped()
-        .allowsHitTesting(false)
+            .animation(.easeInOut(duration: 0.6), value: blurred.map(ObjectIdentifier.init))
+            .clipped()
+            .allowsHitTesting(false)
+            .task(id: image.map(ObjectIdentifier.init)) {
+                guard let source = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                    blurred = nil
+                    return
+                }
+                blurred = await BlurredArtwork.make(from: source)
+            }
+    }
+}
+
+enum BlurredArtwork {
+    /// Size of the small copy that is blurred, in pixels.
+    static let side = 160
+    /// Blur radius in pixels of the small copy. About 60 points on a full
+    /// screen once scaled up.
+    static let radius: Double = 6
+
+    private static let cache = BlurCache()
+
+    static func make(from source: CGImage) async -> CGImage? {
+        let key = ObjectIdentifier(source)
+        if let cached = await cache.image(for: key) { return cached }
+        let result = await Task.detached(priority: .userInitiated) { render(source) }.value
+        if let result { await cache.store(result, for: key) }
+        return result
+    }
+
+    nonisolated private static func render(_ source: CGImage) -> CGImage? {
+        let input = CIImage(cgImage: source)
+        let shrink = CGFloat(side) / max(input.extent.width, input.extent.height, 1)
+        let small = input.transformed(by: CGAffineTransform(scaleX: shrink, y: shrink))
+        let extent = small.extent
+        let output = small
+            .clampedToExtent()
+            .applyingGaussianBlur(sigma: radius)
+            .cropped(to: extent)
+        return CIContext(options: [.cacheIntermediates: false]).createCGImage(output, from: extent)
+    }
+}
+
+/// Keeps the last few blurred backgrounds, so switching views is instant.
+private actor BlurCache {
+    private var images: [(key: ObjectIdentifier, image: CGImage)] = []
+
+    func image(for key: ObjectIdentifier) -> CGImage? {
+        images.first { $0.key == key }?.image
+    }
+
+    func store(_ image: CGImage, for key: ObjectIdentifier) {
+        images.removeAll { $0.key == key }
+        images.append((key, image))
+        if images.count > 3 { images.removeFirst() }
     }
 }
