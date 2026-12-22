@@ -4,6 +4,8 @@ import SwiftUI
 struct ProgressRow: View {
     let spotify: any SpotifyServicing
     let scale: CGFloat
+    /// Colour of the played part. White when nil.
+    var tint: Color? = nil
 
     @State private var dragFraction: Double?
 
@@ -25,6 +27,7 @@ struct ProgressRow: View {
                 ProgressBar(
                     fraction: duration > 0 ? position / duration : 0,
                     scale: scale,
+                    tint: tint ?? .white.opacity(0.9),
                     dragFraction: $dragFraction
                 ) { fraction in
                     Task { await spotify.seek(to: fraction * duration) }
@@ -65,6 +68,7 @@ struct PlayerTime: Equatable {
 private struct ProgressBar: View {
     let fraction: Double
     let scale: CGFloat
+    let tint: Color
     @Binding var dragFraction: Double?
     let onSeek: (Double) -> Void
 
@@ -80,8 +84,9 @@ private struct ProgressBar: View {
 
             ZStack(alignment: .leading) {
                 Capsule().fill(.white.opacity(0.22))
-                Capsule().fill(.white.opacity(0.9))
+                Capsule().fill(tint)
                     .frame(width: max(barHeight, width * shown))
+                    .animation(.easeInOut(duration: 0.6), value: tint)
             }
             .frame(height: barHeight)
             .frame(maxHeight: .infinity)
@@ -118,20 +123,50 @@ struct TransportControls: View {
     let spotify: any SpotifyServicing
     let scale: CGFloat
     var symbolSize: CGFloat = 24
+    /// Adds a loop button at the right, tinted when on. The three main
+    /// buttons stay centred.
+    var showsRepeat = false
+    var tint: Color? = nil
 
     var body: some View {
         let isPlaying = spotify.playback.state == .playing
 
-        HStack(spacing: 40 * scale) {
-            button("Previous", symbol: "backward.fill") { await spotify.previousTrack() }
-            button(isPlaying ? "Pause" : "Play", symbol: isPlaying ? "pause.fill" : "play.fill", large: true) {
-                await spotify.playPause()
+        HStack(spacing: 0) {
+            if showsRepeat {
+                // Balances the loop button, so the main buttons stay centred.
+                Color.clear.frame(width: 44 * scale, height: 44 * scale)
+                Spacer(minLength: 0)
             }
-            .contentTransition(.symbolEffect(.replace.downUp.byLayer))
-            .animation(.smooth(duration: 0.3), value: isPlaying)
-            button("Next", symbol: "forward.fill") { await spotify.nextTrack() }
+            HStack(spacing: 40 * scale) {
+                button("Previous", symbol: "backward.fill") { await spotify.previousTrack() }
+                button(isPlaying ? "Pause" : "Play", symbol: isPlaying ? "pause.fill" : "play.fill", large: true) {
+                    await spotify.playPause()
+                }
+                .contentTransition(.symbolEffect(.replace.downUp.byLayer))
+                .animation(.smooth(duration: 0.3), value: isPlaying)
+                button("Next", symbol: "forward.fill") { await spotify.nextTrack() }
+            }
+            if showsRepeat {
+                Spacer(minLength: 0)
+                repeatButton
+            }
         }
         .foregroundStyle(.primary)
+    }
+
+    private var repeatButton: some View {
+        let on = spotify.playback.repeating
+        return Button(on ? "Turn Loop Off" : "Turn Loop On", systemImage: "repeat") {
+            Task { await spotify.setRepeating(!on) }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.plain)
+        .font(.system(size: symbolSize * scale * 0.82, weight: .semibold))
+        .foregroundStyle(on ? AnyShapeStyle(tint ?? .white) : AnyShapeStyle(.secondary))
+        .frame(width: 44 * scale, height: 44 * scale)
+        .contentShape(Rectangle())
+        .animation(.smooth(duration: 0.25), value: on)
+        .accessibilityValue(on ? "On" : "Off")
     }
 
     private func button(

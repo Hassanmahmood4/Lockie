@@ -34,6 +34,8 @@ struct SpotifyPlayback: Equatable, Sendable {
     /// Seconds, as of `positionDate`.
     var position: TimeInterval
     var positionDate: Date
+    /// Spotify's repeat setting. Scripts see only on or off.
+    var repeating = false
 
     static let notRunning = SpotifyPlayback(state: .notRunning, track: nil, position: 0, positionDate: .distantPast)
 
@@ -47,16 +49,18 @@ struct SpotifyPlayback: Equatable, Sendable {
 }
 
 /// One reading of Spotify's state, built from the status script's result list:
-/// {player state, player position, name, artist, album, artwork url, duration, id}.
+/// {player state, player position, name, artist, album, artwork url, duration, id, repeating}.
 struct SpotifySnapshot: Equatable, Sendable {
     var state: SpotifyPlayerState
     var position: TimeInterval
     var track: SpotifyTrack?
+    var repeating = false
 
-    init(state: SpotifyPlayerState, position: TimeInterval, track: SpotifyTrack?) {
+    init(state: SpotifyPlayerState, position: TimeInterval, track: SpotifyTrack?, repeating: Bool = false) {
         self.state = state
         self.position = position
         self.track = track
+        self.repeating = repeating
     }
 
     /// Never fails: missing fields, for example while Spotify plays on another
@@ -74,6 +78,7 @@ struct SpotifySnapshot: Equatable, Sendable {
 
         state = SpotifyPlayerState(rawValue: string(1)) ?? .stopped
         position = max(0, number(2))
+        repeating = descriptor.numberOfItems >= 9 && descriptor.atIndex(9)?.booleanValue == true
 
         let name = string(3)
         let id = string(8)

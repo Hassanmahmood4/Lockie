@@ -23,6 +23,7 @@ protocol SpotifyServicing: AnyObject, Observable {
     func nextTrack() async
     func previousTrack() async
     func seek(to seconds: TimeInterval) async
+    func setRepeating(_ on: Bool) async
 }
 
 /// Controls the Spotify desktop app through Apple Events.
@@ -53,6 +54,8 @@ final class SpotifyService: SpotifyServicing {
     /// Spotify confirms it or a short time passes. Stops a sync that was
     /// already on its way from flipping the view back for a moment.
     @ObservationIgnored private var expectedState: (state: SpotifyPlayerState, until: Date)?
+    /// The same, for the repeat switch.
+    @ObservationIgnored private var expectedRepeat: (on: Bool, until: Date)?
     @ObservationIgnored private var needsResync = false
     @ObservationIgnored private var artworkURL: URL?
     @ObservationIgnored private let defaults: UserDefaults
@@ -175,7 +178,13 @@ final class SpotifyService: SpotifyServicing {
                 return
             }
             setAuthorization(.granted)
-            apply(SpotifyPlayback(state: snapshot.state, track: snapshot.track, position: snapshot.position, positionDate: .now))
+            apply(SpotifyPlayback(
+                state: snapshot.state,
+                track: snapshot.track,
+                position: snapshot.position,
+                positionDate: .now,
+                repeating: snapshot.repeating
+            ))
         } catch let error as AppleScriptError {
             handle(error)
         } catch {
@@ -193,6 +202,13 @@ final class SpotifyService: SpotifyServicing {
                 newPlayback.state = playback.state
                 newPlayback.position = playback.position
                 newPlayback.positionDate = playback.positionDate
+            }
+        }
+        if let expected = expectedRepeat {
+            if newPlayback.repeating == expected.on || Date.now > expected.until || newPlayback.state == .notRunning {
+                expectedRepeat = nil
+            } else {
+                newPlayback.repeating = playback.repeating
             }
         }
         if playback != newPlayback { playback = newPlayback }
@@ -263,6 +279,13 @@ final class SpotifyService: SpotifyServicing {
         await command(Self.timed("tell application id \"com.spotify.client\" to set player position to \(value)"), cache: false)
     }
 
+    func setRepeating(_ on: Bool) async {
+        guard canControl else { return }
+        expectedRepeat = (on, .now + 2)
+        playback.repeating = on
+        await command(Self.timed("tell application id \"com.spotify.client\" to set repeating to \(on)"))
+    }
+
     private var canControl: Bool {
         Self.isRunning && authorization == .granted
     }
@@ -296,6 +319,10 @@ final class SpotifyService: SpotifyServicing {
         set trackArtwork to ""
         set trackDuration to 0
         set trackID to ""
+        set isRepeating to false
+        try
+            set isRepeating to repeating
+        end try
         try
             set playerState to (player state as string)
         end try
@@ -320,7 +347,7 @@ final class SpotifyService: SpotifyServicing {
         try
             set trackID to id of current track
         end try
-        return {playerState, playerPosition, trackName, trackArtist, trackAlbum, trackArtwork, trackDuration, trackID}
+        return {playerState, playerPosition, trackName, trackArtist, trackAlbum, trackArtwork, trackDuration, trackID, isRepeating}
     end tell
     end timeout
     """
@@ -381,5 +408,6 @@ final class FakeSpotifyService: SpotifyServicing {
         playback.position = seconds
         playback.positionDate = .now
     }
+    func setRepeating(_ on: Bool) async { playback.repeating = on }
 }
 #endif

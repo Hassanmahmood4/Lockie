@@ -94,8 +94,9 @@ It must look like an app Apple would ship with macOS 26.
 ### Compact player
 
 - Glass panel of 340 x 160, corner radius 30, centred horizontally, top edge at 556. (Reduced from 440 x 210, and moved down from 460, at the user's request.) Clear glass with a black tint of 0.2, shared with the full view's controls. Its bottom edge (716) sits just above the system lock screen message, whose text starts near 741; the user's photo on 2026-12-22 placed the message there, with the profile picture from about 780.
-- Artwork thumbnail of 62 at the top left, with title, artist and a small waveform symbol beside it.
-- Below: elapsed time, progress bar and remaining time. Then previous, play/pause and next.
+- Artwork thumbnail of 62 at the top left, with title, artist and a small waveform beside it. The waveform's bars move while music plays and stop when paused, in Low Power Mode and with Reduce Motion.
+- Below: elapsed time, progress bar and remaining time. Then previous, play/pause and next, centred, with a loop button at the right (Spotify's `repeating`, on or off).
+- The progress bar's played part, the waveform and the loop button (when on) take the artwork's colour (`PlayerTint`: the artwork tint made vivid and bright; grey artwork gives white). The colour crossfades on track change.
 - Dragging the progress bar seeks.
 - When the clock is tall, the panel moves down. Its top edge never goes below 572, so it stays above the password field.
 
@@ -170,7 +171,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 - Control the Spotify desktop app through Apple Events. Do not use the Spotify Web API: it needs Premium and limits new apps to five users.
 - Check that `com.spotify.client` is running with `NSRunningApplication` before every script. A `tell application` block would otherwise launch Spotify.
-- Read `name`, `artist`, `album`, `artwork url` and `duration` of `current track`, plus `player state` and `player position`. Commands are `playpause`, `next track`, `previous track` and setting `player position`.
+- Read `name`, `artist`, `album`, `artwork url` and `duration` of `current track`, plus `player state`, `player position` and `repeating`. Commands are `playpause`, `next track`, `previous track`, setting `player position` and setting `repeating`. Scripts see repeat only as on or off.
 - `duration` is in milliseconds and `player position` in seconds. Confirmed on Spotify 1.3.12 (182,000 for a 3:02 track).
 - Listen for the distributed notification `com.spotify.client.PlaybackStateChanged` (undocumented). Also resync every 5 seconds while a player view is visible.
 - Move the progress bar locally between syncs.
@@ -233,6 +234,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - No timers or animations while nothing is visible.
 - Clock updates once a minute, on the minute.
 - For `TimelineView`, use `.everyMinute` or `.periodic`. `.animation(minimumInterval:)` still runs every frame: it cost 26% CPU in the player.
+- Nothing may move inside a glass panel. A SwiftUI symbol effect (`variableColor`) on the waveform inside the compact player's glass cost about 45% CPU; Core Animation bars inside it still cost 20-35%. The waveform is now Core Animation bars (`WaveformBars`) in an overlay on top of the glass: about 1-2%.
 - Artwork cache limited to 50 MB.
 
 ## Build order

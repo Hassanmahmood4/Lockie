@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !settings.hasLaunchedBefore {
             settings.hasLaunchedBefore = true
             settingsWindow.show(section: .general)
-        } else if settings.showInDock && !launchedAtLogin {
+        } else if settings.showInDock && !launchedAtLogin && !Self.opensDebugView {
             // Opened by the user, like any Dock app: show a window. Started
             // at login: stay quiet until the Mac locks or the shortcut is used.
             // SwiftUI closes windows opened while it is still setting up its
@@ -95,6 +95,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Opening LockWidg again, from Finder, Spotlight or the Dock, shows
     /// Settings. This is the way back when the menu bar icon is hidden.
+    /// A development launch that opens a view itself, so Settings does not
+    /// also open and pull macOS back to the desktop Space.
+    private static var opensDebugView: Bool {
+        #if DEBUG
+        let flags = ["--show-overlay", "--show-settings", "--show-editor"]
+        return CommandLine.arguments.contains { flags.contains($0) }
+        #else
+        return false
+        #endif
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showSettings()
         return false

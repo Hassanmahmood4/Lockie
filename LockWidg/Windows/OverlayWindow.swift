@@ -36,7 +36,7 @@ final class OverlayWindowController {
         window.alphaValue = 0
         self.window = window
 
-        FullScreenPresence.begin()
+        FullScreenPresence.begin(showing: window)
         NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
         NSCursor.setHiddenUntilMouseMoves(true)
@@ -155,11 +155,22 @@ enum FullScreenPresence {
     private static var count = 0
     private static var restoresDock = false
 
-    static func begin() {
+    /// macOS applies the policy change a moment later, so a window shown at
+    /// once can land on another Space. It is brought forward again shortly
+    /// after, by then on the current Space, even over a full-screen app.
+    static func begin(showing window: NSWindow) {
         count += 1
         guard count == 1 else { return }
         restoresDock = NSApplication.shared.activationPolicy() == .regular
-        if restoresDock { NSApplication.shared.setActivationPolicy(.accessory) }
+        guard restoresDock else { return }
+        NSApplication.shared.setActivationPolicy(.accessory)
+        Task { @MainActor [weak window] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard let window, window.isVisible || window.alphaValue > 0 else { return }
+            NSApplication.shared.activate()
+            window.orderOut(nil)
+            window.makeKeyAndOrderFront(nil)
+        }
     }
 
     static func end() {

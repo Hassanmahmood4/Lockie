@@ -33,6 +33,20 @@ struct SpotifySnapshotTests {
         #expect(snapshot.track?.rawDuration == 215_000)
     }
 
+    @Test func readsRepeat() {
+        let on = SpotifySnapshot(descriptor: list([
+            NSAppleEventDescriptor(string: "playing"), NSAppleEventDescriptor(double: 1),
+            NSAppleEventDescriptor(string: "Song"), NSAppleEventDescriptor(string: ""),
+            NSAppleEventDescriptor(string: ""), NSAppleEventDescriptor(string: ""),
+            NSAppleEventDescriptor(int32: 1000), NSAppleEventDescriptor(string: "id"),
+            NSAppleEventDescriptor(boolean: true),
+        ]))
+        #expect(on.repeating)
+        // Older result lists without the ninth item mean off.
+        let missing = SpotifySnapshot(descriptor: list([NSAppleEventDescriptor(string: "playing")]))
+        #expect(!missing.repeating)
+    }
+
     /// Spotify playing on another device can leave fields empty.
     @Test func missingFieldsNeverFail() {
         let snapshot = SpotifySnapshot(descriptor: list([
