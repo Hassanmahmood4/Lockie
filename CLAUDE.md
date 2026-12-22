@@ -181,6 +181,8 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 - macOS has no public way for an app to draw here. SkyLightWindow uses private system APIs that a macOS update can break.
 - Its documented call is `SkyLightOperator.shared.delegateView(view, toScreen: screen)`. Its README does not say whether clicks work on the lock screen.
+- From its source (1.0.0): `delegateView` takes an `AnyView` and returns an `NSWindowController` that we must keep and close. It makes a full-screen borderless window, calls `makeKeyAndOrderFront`, so the window takes keyboard focus, and moves it into a private space above the lock screen (level 400). `delegateWindow(_:)` does the same for a window we build ourselves.
+- Pin SkyLightWindow to exactly 1.0.0. Later commits on `main` add an OpenSwiftUI package dependency in `Package@swift-6.1.swift`.
 - Lock and unlock events: distributed notifications `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` (undocumented).
 - Never cover, read or intercept the password field. Never log keystrokes. Keep the area below 780 clear of controls.
 - The full artwork background is drawn above the login interface, so it would hide the password field. Try a cut-out around the field first.

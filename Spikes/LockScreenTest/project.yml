@@ -1,0 +1,47 @@
+name: LockScreenTest
+
+options:
+  bundleIdPrefix: io.github.hassanmahmood4
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+
+packages:
+  SkyLightWindow:
+    url: https://github.com/Lakr233/SkyLightWindow
+    exactVersion: 1.0.0
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+
+targets:
+  LockScreenTest:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    dependencies:
+      - package: SkyLightWindow
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: LockScreenTest
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        LSUIElement: true
+        NSAppleEventsUsageDescription: LockWidg controls Spotify to show and play your music.
+    entitlements:
+      path: Sources/LockScreenTest.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hassanmahmood4.lockwidg.lockscreentest
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
