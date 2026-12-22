@@ -255,7 +255,18 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 ## Lock screen findings
 
-Not tested yet. Fill this in after step 1.
+Tested on 2026-12-22, macOS 27.2.1, built-in display 1728 x 1117, SkyLightWindow 1.0.0, library window mode (`delegateView`).
+
+1. Window on the lock screen: yes. It appears as soon as `com.apple.screenIsLocked` arrives.
+2. Button clicks: yes.
+3. Pause Spotify while locked: yes. Apple Events work, about one second per command. Grant the permission while unlocked first.
+4. Liquid Glass picks up the wallpaper: not tested yet.
+5. Full-screen image with the password field visible and usable: not tested yet.
+6. Window gone after unlock: the unlock event arrives and the window is removed. Visual check not confirmed yet.
+
+Other notes:
+- The `delegateView` window was not key on the lock screen (`isKeyWindow` false), even though it calls `makeKeyAndOrderFront`.
+- Password typing with each window mode: not confirmed yet. Keyless mode not tested yet.
 
 ## Not in version 1
 
