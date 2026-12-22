@@ -171,7 +171,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Control the Spotify desktop app through Apple Events. Do not use the Spotify Web API: it needs Premium and limits new apps to five users.
 - Check that `com.spotify.client` is running with `NSRunningApplication` before every script. A `tell application` block would otherwise launch Spotify.
 - Read `name`, `artist`, `album`, `artwork url` and `duration` of `current track`, plus `player state` and `player position`. Commands are `playpause`, `next track`, `previous track` and setting `player position`.
-- Expect `duration` in milliseconds and `player position` in seconds. Confirm this on the installed version.
+- `duration` is in milliseconds and `player position` in seconds. Confirmed on Spotify 1.3.12 (182,000 for a 3:02 track).
 - Listen for the distributed notification `com.spotify.client.PlaybackStateChanged` (undocumented). Also resync every 5 seconds while a player view is visible.
 - Move the progress bar locally between syncs.
 - When Spotify plays on another device, track details may be missing. Show what exists and never crash.
