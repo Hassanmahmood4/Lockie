@@ -35,7 +35,7 @@ It is inspired by Canopy and Ambient. Match their quality, but never copy their 
 
 - App Sandbox: off. Hardened Runtime: on.
 - Entitlement: `com.apple.security.automation.apple-events`.
-- Info.plist: `NSAppleEventsUsageDescription` ("LockWidg controls Spotify to show and play your music.") and `LSUIElement` set to false: LockWidg is a normal Dock app by default (user's choice, 2026-12-23). Settings > General has "Show in Dock" (default on) and "Show in menu bar" (default off). Clicking the Dock icon, or opening the app, shows Settings; launching at login shows nothing.
+- Info.plist: `NSAppleEventsUsageDescription` ("LockWidg controls Spotify to show and play your music.") and `LSUIElement` set to false: LockWidg is a normal Dock app by default (user's choice, 2026-12-23). Settings > General has "Show in Dock" (default on) and "Show in menu bar" (default off). Clicking the Dock icon, or opening the app, shows Settings; launching at login shows nothing. macOS lets only accessory apps show windows over another app's full-screen Space, so while the full-screen view or editor is open the app switches to `.accessory` and back (`FullScreenPresence`).
 - Sign development builds with my own development certificate. Ad-hoc signing can make macOS ask for the Spotify permission again after each build. Ad-hoc builds also skip Hardened Runtime even when it is turned on (Xcode 27.3), so check it on signed builds.
 
 ### Commands
@@ -103,7 +103,7 @@ It must look like an app Apple would ship with macOS 26.
 
 - Clicking the thumbnail grows it into a large centred square. Clicking the large artwork reverses it.
 - The artwork's bottom edge stays at 550. It is about 380 square, and shrinks as the clock grows. It is never smaller than 200.
-- Background: the same artwork, filling the screen, softly blurred, with a dark overlay of about 36%.
+- Background: the wallpaper, lit by a soft glow of the artwork behind the big artwork, with a light 20% dim on the unlocked Mac. (Replaced the full-screen blurred artwork at the user's request.)
 - Controls: glass panel of 340 x 142, corner radius 34, top edge at 574 (bottom 716, just above the system lock screen message), with no thumbnail. Moved up from 624 at the user's request: it covered the password area on the lock screen.
 - Weather and battery sit beside the date, on one line.
 - Transition: about 0.55 seconds, one continuous movement of the same artwork using `matchedGeometryEffect`. With Reduce Motion on, crossfade instead.
@@ -187,7 +187,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Pin SkyLightWindow to exactly 1.0.0. Later commits on `main` add an OpenSwiftUI package dependency in `Package@swift-6.1.swift`.
 - Lock and unlock events: distributed notifications `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` (undocumented). Observe them with `addObserver(_:selector:name:object:suspensionBehavior: .deliverImmediately)`. The block-based API leaves them held back while the app is inactive, which a menu bar app always is, so the view never appeared on a real lock.
 - Never read or intercept the password field. Never log keystrokes. Keep the area below 780 clear of controls. The user chose (2026-12-23) to let the full artwork background cover the login items visually; the window must never take keyboard focus, so typing and Touch ID still reach the password field.
-- The full artwork background is drawn above the login interface and fills the whole screen there, hiding the message, picture and password prompt, at the user's request. (Tried and rejected: a hard box cut-out, a fade over the bottom of the screen, and a soft oval around the login items.)
+- Big View background (user's choice, 2026-12-23): the wallpaper stays, lit by a soft glow of the artwork's colours behind the big artwork (2.4 x its side, radial fade, made from a small blurred copy once per song). A 0.2 black dim is added on the unlocked Mac only; on the lock screen nothing covers the login items except the faded edge of the glow. (Tried and rejected: a full-screen blurred artwork, which looked muddy and hid the login items, a hard box cut-out, a fade over the bottom of the screen, and a soft oval.)
 - macOS shows its own large clock here. Setup must ask the user to turn it off. On macOS 27.2 "Show large clock" is not on the Lock Screen page; searching System Settings for "large clock" finds it.
 - Remove all lock screen windows as soon as the Mac unlocks.
 

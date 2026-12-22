@@ -44,42 +44,59 @@ struct ArtworkCorners: Shape {
     }
 }
 
-/// The artwork filling the screen, softly blurred and darkened.
+/// A soft glow of the artwork's colours behind the big artwork, fading out
+/// into the wallpaper, as if the artwork lights up the screen.
 ///
-/// The blur is made once per artwork from a small copy, then scaled up. It
-/// looks the same as blurring the full-screen image, but costs nothing per
-/// frame, so transitions stay smooth and the battery is spared.
-struct ArtworkBackground: View {
+/// Uses a small blurred copy of the artwork, made once per song, so it costs
+/// nothing per frame.
+struct ArtworkGlow: View {
     let image: NSImage?
-    let scale: CGFloat
+    let diameter: CGFloat
 
+    @Environment(\.playerPaused) private var paused
     @State private var blurred: CGImage?
 
     var body: some View {
-        // Color.black takes the offered size; the filled image is drawn in
-        // an overlay so it can never grow the layout beyond the screen.
-        Color.black
-            .overlay {
-                if let blurred {
-                    Image(decorative: blurred, scale: 1)
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fill)
-                        .id(ObjectIdentifier(blurred))
-                        .transition(.opacity)
-                }
+        ZStack {
+            if let blurred {
+                Image(decorative: blurred, scale: 1)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fill)
+                    .id(ObjectIdentifier(blurred))
+                    .transition(.opacity)
             }
-            .overlay { Color.black.opacity(AmbientLayout.backgroundDim) }
-            .animation(.easeInOut(duration: 0.6), value: blurred.map(ObjectIdentifier.init))
-            .clipped()
-            .allowsHitTesting(false)
-            .task(id: image.map(ObjectIdentifier.init)) {
-                guard let source = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-                    blurred = nil
-                    return
-                }
-                blurred = await BlurredArtwork.make(from: source)
+        }
+        .frame(width: diameter, height: diameter)
+        // Brighter and richer than the artwork, so even dark covers give
+        // off light rather than a shadow.
+        .saturation(1.6)
+        .brightness(0.18)
+        .mask {
+            RadialGradient(
+                stops: [
+                    .init(color: .black, location: 0),
+                    .init(color: .black.opacity(0.85), location: 0.35),
+                    .init(color: .black.opacity(0.35), location: 0.68),
+                    .init(color: .clear, location: 1),
+                ],
+                center: .center,
+                startRadius: 0,
+                endRadius: diameter / 2
+            )
+        }
+        .opacity(paused ? 0.6 : 1)
+        .animation(PausedLook.animation, value: paused)
+        .animation(.easeInOut(duration: 0.6), value: blurred.map(ObjectIdentifier.init))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: image.map(ObjectIdentifier.init)) {
+            guard let source = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                blurred = nil
+                return
             }
+            blurred = await BlurredArtwork.make(from: source)
+        }
     }
 }
 

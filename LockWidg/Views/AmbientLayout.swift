@@ -30,7 +30,10 @@ struct AmbientLayout: Equatable, Sendable {
     static let fullPanelSize = CGSize(width: 340, height: 142)
     static let fullPanelRadius: CGFloat = 34
     static let fullPanelTop: CGFloat = 574
-    static let backgroundDim: Double = 0.36
+    /// A light dim over the wallpaper in the Big View, unlocked Mac only.
+    static let backgroundDim: Double = 0.2
+    /// The artwork's glow, as a multiple of the artwork's side.
+    static let glowScale: CGFloat = 2.4
 
     let size: CGSize
 

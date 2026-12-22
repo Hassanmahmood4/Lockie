@@ -106,11 +106,12 @@ struct AmbientView: View {
             if context != .lockScreen {
                 WallpaperView(wallpaper: services.wallpaper)
             }
-            if showsFull {
-                // Fills the whole screen, on the lock screen too, at the
-                // user's request: the system login items are hidden under it,
-                // but typing and Touch ID still reach them.
-                ArtworkBackground(image: spotify.artwork, scale: scale)
+            // The Big View keeps the wallpaper; the artwork's glow (drawn
+            // with the players) lights it up. A light dim on the unlocked Mac
+            // helps the artwork stand out. On the lock screen nothing covers
+            // the system login items.
+            if showsFull && context != .lockScreen {
+                Color.black.opacity(AmbientLayout.backgroundDim)
                     .transition(.opacity)
             }
         }
@@ -142,6 +143,12 @@ struct AmbientView: View {
             ZStack(alignment: .top) {
                 if showsFull {
                     let side = AmbientLayout.artworkSide(clockBottom: clockBottom)
+                    let glow = side * AmbientLayout.glowScale * scale
+                    let artworkCentre = (AmbientLayout.artworkBottom - side / 2) * scale
+
+                    ArtworkGlow(image: spotify.artwork, diameter: glow)
+                        .offset(y: artworkCentre - glow / 2)
+                        .transition(.opacity)
 
                     LargeArtwork(
                         spotify: spotify,

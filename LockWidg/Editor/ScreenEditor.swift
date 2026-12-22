@@ -28,6 +28,7 @@ final class ScreenEditorController {
         self.window = window
         services.beginObserving()
 
+        FullScreenPresence.begin()
         NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
 
@@ -55,6 +56,7 @@ final class ScreenEditorController {
         services.endObserving()
         window.orderOut(nil)
         window.contentView = nil
+        FullScreenPresence.end()
     }
 }
 

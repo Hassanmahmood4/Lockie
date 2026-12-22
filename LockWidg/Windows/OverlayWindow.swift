@@ -36,6 +36,7 @@ final class OverlayWindowController {
         window.alphaValue = 0
         self.window = window
 
+        FullScreenPresence.begin()
         NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
         NSCursor.setHiddenUntilMouseMoves(true)
@@ -76,6 +77,7 @@ final class OverlayWindowController {
         screenObserver = nil
         updateKeepAwake()
         onVisibilityChange?(false)
+        FullScreenPresence.end()
 
         NSAnimationContext.runAnimationGroup { context in
             context.duration = fadeDuration
@@ -142,4 +144,29 @@ final class OverlayWindow: NSWindow {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+}
+
+/// macOS lets only menu-bar-style (accessory) apps put a window over another
+/// app's full-screen Space. While a full-screen LockWidg window is showing,
+/// a Dock app briefly becomes an accessory app, then returns to the Dock.
+/// The window covers the Dock, so the switch is not visible.
+@MainActor
+enum FullScreenPresence {
+    private static var count = 0
+    private static var restoresDock = false
+
+    static func begin() {
+        count += 1
+        guard count == 1 else { return }
+        restoresDock = NSApplication.shared.activationPolicy() == .regular
+        if restoresDock { NSApplication.shared.setActivationPolicy(.accessory) }
+    }
+
+    static func end() {
+        guard count > 0 else { return }
+        count -= 1
+        guard count == 0, restoresDock else { return }
+        restoresDock = false
+        NSApplication.shared.setActivationPolicy(.regular)
+    }
 }
