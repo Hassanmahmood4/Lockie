@@ -14,13 +14,14 @@ struct AmbientServices {
         spotify.beginObserving()
         battery.beginObserving()
         weather.beginObserving()
-        wallpaper.refresh()
+        wallpaper.beginObserving()
     }
 
     func endObserving() {
         spotify.endObserving()
         battery.endObserving()
         weather.endObserving()
+        wallpaper.endObserving()
     }
 }
 

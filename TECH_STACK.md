@@ -46,7 +46,7 @@ CLAUDE.md                   spec, rules, build order, lock screen findings
 LockWidg/
   App/        LockWidgApp (MenuBarExtra), AppDelegate (wires everything), GlobalShortcut (Carbon hot key)
   Services/   SpotifyService, AppleScriptRunner, ArtworkCache, ArtworkTint, WeatherService,
-              BatteryService, WallpaperService, IdleMonitor, PowerSource
+              BatteryService, WallpaperService, WallpaperStore (undocumented store), IdleMonitor, PowerSource
   State/      AppSettings (UserDefaults), AmbientState (player vs clock, pause timer)
   Views/      AmbientView (draws everything), AmbientLayout (all measurements),
               CompactPlayer, FullArtworkView, PlayerControls, ArtworkImage, StatusRow
@@ -122,6 +122,7 @@ Spikes/LockScreenTest/      throwaway app from step 1 that proved the lock scree
 
 ## Gotchas learned the hard way
 
+- `NSWorkspace.desktopImageURL(for:)` may return the placeholder `DefaultDesktop.heic` when another app set the wallpaper. `WallpaperStore` reads the real picture from the system's wallpaper store; see CLAUDE.md (Depth).
 - The zsh `log` builtin shadows the system tool. Use `/usr/bin/log`.
 - Ad-hoc builds skip Hardened Runtime even when it is on (Xcode 27.3). Check it on signed builds.
 - In Swift Testing, `#expect(f())` where `f` has a default argument can warn under warnings-as-errors. Write `#expect(true == f())`.

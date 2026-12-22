@@ -215,6 +215,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 - Places the wallpaper's subject in front of the clock.
 - Find the wallpaper with `NSWorkspace.desktopImageURL(for:)`, and cut out the subject with Vision's `VNGenerateForegroundInstanceMaskRequest`.
+- `desktopImageURL(for:)` can report the placeholder `/System/Library/CoreServices/DefaultDesktop.heic` when another app (such as Ambient) or System Settings set the picture (seen on macOS 27.2). `WallpaperStore` then reads the undocumented store `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` and takes the most recently set picture for the main display (`LastSet`; `LastUse` is unreliable). Live and video wallpapers have no file, so the fallback colour shows. `WallpaperService` watches that folder (no polling) while a view is visible, so the picture follows changes.
 - Layer order: wallpaper, clock, cut-out subject. Match the wallpaper's scaling and cropping exactly, or a double edge will show.
 - Run it once per wallpaper and display size, off the main thread, and cache the result.
 - Compact view and still images only. Disable the button when no subject is found.
