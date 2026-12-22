@@ -220,7 +220,13 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 ### Performance
 
+- Battery life comes first. The app must be as light as possible and use as little of the user's battery as it can. When a feature costs noticeable energy, choose the cheaper approach or ask me.
 - Under 5% CPU on Apple silicon while showing a clock.
+- Near 0% CPU and no wakeups while nothing is visible. Prefer system notifications to polling, and stop every timer, poll and animation when hidden.
+- On battery, or with Low Power Mode on (`ProcessInfo.isLowPowerModeEnabled`), sync Spotify less often and skip non-essential animations.
+- Allow tolerance on timers so macOS can group wakeups.
+- No network requests except weather, and only when it is due.
+- Check energy use in Activity Monitor's Energy tab at the end of each step that adds ongoing work.
 - No timers or animations while nothing is visible.
 - Clock updates once a minute, on the minute.
 - Artwork cache limited to 50 MB.
