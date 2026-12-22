@@ -52,7 +52,7 @@ struct FullPlayerControls: View {
             width: AmbientLayout.fullPanelSize.width * scale,
             height: AmbientLayout.fullPanelSize.height * scale
         )
-        .glassEffect(.clear.tint(.black.opacity(0.34)), in: .rect(cornerRadius: AmbientLayout.fullPanelRadius * scale))
+        .glassEffect(.clear.tint(.black.opacity(AmbientLayout.panelTint)), in: .rect(cornerRadius: AmbientLayout.fullPanelRadius * scale))
         .glassEffectID("panel", in: glassNamespace)
     }
 }

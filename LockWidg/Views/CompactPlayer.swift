@@ -16,7 +16,7 @@ struct CompactPlayer: View {
         let side = AmbientLayout.thumbnailSide * scale
 
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 12 * scale) {
+            HStack(alignment: .center, spacing: 11 * scale) {
                 Button(action: onArtworkTap) {
                     ArtworkImage(image: spotify.artwork, cornerRatio: 0.16)
                         .matchedArtwork(id: "artwork", in: artworkNamespace, enabled: matchesArtwork)
@@ -27,17 +27,17 @@ struct CompactPlayer: View {
 
                 VStack(alignment: .leading, spacing: 3 * scale) {
                     Text(track?.name.nonEmpty ?? "Unknown Track")
-                        .font(.system(size: 15 * scale, weight: .semibold))
+                        .font(.system(size: 14 * scale, weight: .semibold))
                         .foregroundStyle(.primary)
                     Text(track?.artist.nonEmpty ?? "Unknown Artist")
-                        .font(.system(size: 13 * scale))
+                        .font(.system(size: 12 * scale))
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Image(systemName: "waveform")
-                    .font(.system(size: 14 * scale, weight: .medium))
+                    .font(.system(size: 13 * scale, weight: .medium))
                     .foregroundStyle(.secondary)
                     .symbolEffect(
                         .variableColor.iterative,
@@ -48,18 +48,18 @@ struct CompactPlayer: View {
             }
 
             ProgressRow(spotify: spotify, scale: scale)
-                .padding(.top, 8 * scale)
+                .padding(.top, 6 * scale)
 
-            TransportControls(spotify: spotify, scale: scale, symbolSize: 19)
+            TransportControls(spotify: spotify, scale: scale, symbolSize: 17)
                 .padding(.top, 2 * scale)
         }
-        .padding(.horizontal, 18 * scale)
-        .padding(.vertical, 16 * scale)
+        .padding(.horizontal, 16 * scale)
+        .padding(.vertical, 14 * scale)
         .frame(
             width: AmbientLayout.compactPanelSize.width * scale,
             height: AmbientLayout.compactPanelSize.height * scale
         )
-        .glassEffect(.clear.tint(.black.opacity(0.34)), in: .rect(cornerRadius: AmbientLayout.compactPanelRadius * scale))
+        .glassEffect(.clear.tint(.black.opacity(AmbientLayout.panelTint)), in: .rect(cornerRadius: AmbientLayout.compactPanelRadius * scale))
         .glassEffectID("panel", in: glassNamespace)
     }
 }

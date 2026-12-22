@@ -9,12 +9,12 @@ struct AmbientLayoutTests {
         #expect(abs(AmbientLayout(size: CGSize(width: 2880, height: 1200)).scale - 4.0 / 3.0) < 1e-9)
     }
 
-    @Test func compactPanelStaysAt536ForShortClocks() {
-        #expect(AmbientLayout.compactPanelTop(clockBottom: 200) == 536)
+    @Test func compactPanelStaysAt556ForShortClocks() {
+        #expect(AmbientLayout.compactPanelTop(clockBottom: 200) == 556)
     }
 
     @Test func compactPanelMovesDownForTallClocks() {
-        #expect(AmbientLayout.compactPanelTop(clockBottom: 530) == 558)
+        #expect(AmbientLayout.compactPanelTop(clockBottom: 535) == 563)
     }
 
     @Test func compactPanelNeverGoesBelow572() {
