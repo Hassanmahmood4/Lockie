@@ -92,7 +92,9 @@ private struct StyleRow: View {
                 } label: {
                     VStack(spacing: 6) {
                         StyleSample(style: style)
+                            .frame(maxWidth: .infinity)
                             .frame(height: 34)
+                            .padding(.horizontal, 8)
                         Text(style.title)
                             .font(.caption)
                     }
@@ -124,9 +126,20 @@ private struct StyleSample: View {
         settings.style = style
         settings.height = style == .stretch ? 1.6 : 1
         let glyphs = ClockGlyphCache.shared.glyphs(for: ClockGlyphBuilder.referenceDate, settings: settings, maxHeight: 200)
-        return GlyphShape(glyphs: glyphs)
-            .fill(.primary)
-            .aspectRatio(glyphs.size.width / max(glyphs.size.height, 1), contentMode: .fit)
+        // Shrink to fit both the width and the height of the button, so no
+        // style spills outside its box.
+        return GeometryReader { proxy in
+            let fit = min(
+                proxy.size.width / max(glyphs.size.width, 1),
+                proxy.size.height / max(glyphs.size.height, 1)
+            )
+            let size = CGSize(width: glyphs.size.width * fit, height: glyphs.size.height * fit)
+            glyphs.path
+                .applying(CGAffineTransform(scaleX: fit, y: fit))
+                .fill(.primary)
+                .frame(width: size.width, height: size.height)
+                .frame(width: proxy.size.width, height: proxy.size.height)
+        }
     }
 }
 
