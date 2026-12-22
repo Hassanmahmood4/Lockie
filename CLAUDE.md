@@ -102,9 +102,9 @@ It must look like an app Apple would ship with macOS 26.
 ### Full artwork view
 
 - Clicking the thumbnail grows it into a large centred square. Clicking the large artwork reverses it.
-- The artwork's bottom edge stays at 600. It is about 380 square, and shrinks as the clock grows. It is never smaller than 200.
+- The artwork's bottom edge stays at 550. It is about 380 square, and shrinks as the clock grows. It is never smaller than 200.
 - Background: the same artwork, filling the screen, softly blurred, with a dark overlay of about 36%.
-- Controls: glass panel of 340 x 142, corner radius 34, top edge at 624, with no thumbnail.
+- Controls: glass panel of 340 x 142, corner radius 34, top edge at 574 (bottom 716, just above the system lock screen message), with no thumbnail. Moved up from 624 at the user's request: it covered the password area on the lock screen.
 - Weather and battery sit beside the date, on one line.
 - Transition: about 0.55 seconds, one continuous movement of the same artwork using `matchedGeometryEffect`. With Reduce Motion on, crossfade instead.
 - A track change crossfades artwork, background and clock tint together.
@@ -187,7 +187,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Pin SkyLightWindow to exactly 1.0.0. Later commits on `main` add an OpenSwiftUI package dependency in `Package@swift-6.1.swift`.
 - Lock and unlock events: distributed notifications `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` (undocumented). Observe them with `addObserver(_:selector:name:object:suspensionBehavior: .deliverImmediately)`. The block-based API leaves them held back while the app is inactive, which a menu bar app always is, so the view never appeared on a real lock.
 - Never cover, read or intercept the password field. Never log keystrokes. Keep the area below 780 clear of controls.
-- The full artwork background is drawn above the login interface, so it would hide the password field. Try a cut-out around the field first.
+- The full artwork background is drawn above the login interface, so it would hide the password field. On the lock screen it fades out between 660 and 735, so the message, picture and password field show the real lock screen. (A hard box cut-out worked in step 1 but looked pasted on, and the controls panel overlapped it.)
 - macOS shows its own large clock here. Setup must ask the user to turn it off. On macOS 27.2 "Show large clock" is not on the Lock Screen page; searching System Settings for "large clock" finds it.
 - Remove all lock screen windows as soon as the Mac unlocks.
 

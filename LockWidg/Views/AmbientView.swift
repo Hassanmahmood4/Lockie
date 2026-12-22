@@ -111,7 +111,7 @@ struct AmbientView: View {
                 ArtworkBackground(image: spotify.artwork, scale: scale)
                     .mask {
                         if context == .lockScreen {
-                            PasswordHole(scale: scale).fill(style: FillStyle(eoFill: true))
+                            LockScreenFade(scale: scale)
                         } else {
                             Rectangle()
                         }
@@ -221,16 +221,22 @@ struct WallpaperView: View {
 }
 #endif
 
-/// The whole screen with a rounded hole where the password field sits, so the
-/// lock screen background never hides it.
-private struct PasswordHole: Shape {
+/// Solid at the top, fading to nothing above the system's lock screen message,
+/// so the message, picture and password field are never covered.
+private struct LockScreenFade: View {
     let scale: CGFloat
 
-    func path(in rect: CGRect) -> Path {
-        let hole = AmbientLayout(size: rect.size).passwordHole
-        let radius = AmbientLayout.passwordHoleRadius * scale
-        var path = Path(rect)
-        path.addRoundedRect(in: hole, cornerSize: CGSize(width: radius, height: radius))
-        return path
+    var body: some View {
+        GeometryReader { proxy in
+            let height = max(proxy.size.height, 1)
+            LinearGradient(
+                stops: [
+                    .init(color: .black, location: AmbientLayout.lockFadeStart * scale / height),
+                    .init(color: .clear, location: AmbientLayout.lockFadeEnd * scale / height),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
     }
 }

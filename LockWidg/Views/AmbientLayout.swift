@@ -24,31 +24,21 @@ struct AmbientLayout: Equatable, Sendable {
     static let thumbnailSide: CGFloat = 62
 
     // Full artwork view
-    static let artworkBottom: CGFloat = 600
+    static let artworkBottom: CGFloat = 550
     static let artworkMaxSide: CGFloat = 380
     static let artworkMinSide: CGFloat = 200
     static let fullPanelSize = CGSize(width: 340, height: 142)
     static let fullPanelRadius: CGFloat = 34
-    static let fullPanelTop: CGFloat = 624
+    static let fullPanelTop: CGFloat = 574
     static let backgroundDim: Double = 0.36
 
-    /// On the lock screen, a box around the password field stays clear of
-    /// the full artwork background (lock screen test, question 5).
-    static let passwordHole = CGRect(x: (1440 - 460) / 2, y: 680, width: 460, height: 200)
-    static let passwordHoleRadius: CGFloat = 24
+    /// On the lock screen the full artwork background fades out between
+    /// these lines, so the system message, picture and password field below
+    /// show the real lock screen.
+    static let lockFadeStart: CGFloat = 660
+    static let lockFadeEnd: CGFloat = 735
 
     let size: CGSize
-
-    /// The password hole in points for this screen, centred horizontally.
-    var passwordHole: CGRect {
-        let width = Self.passwordHole.width * scale
-        return CGRect(
-            x: (size.width - width) / 2,
-            y: Self.passwordHole.minY * scale,
-            width: width,
-            height: Self.passwordHole.height * scale
-        )
-    }
 
     /// min(width / 1440, height / 900).
     var scale: CGFloat {

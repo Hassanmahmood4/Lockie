@@ -22,11 +22,11 @@ struct AmbientLayoutTests {
     }
 
     @Test func artworkIs380ForShortClocks() {
-        #expect(AmbientLayout.artworkSide(clockBottom: 150) == 380)
+        #expect(AmbientLayout.artworkSide(clockBottom: 120) == 380)
     }
 
     @Test func artworkShrinksAsClockGrows() {
-        #expect(AmbientLayout.artworkSide(clockBottom: 300) == 272)
+        #expect(AmbientLayout.artworkSide(clockBottom: 250) == 272)
     }
 
     @Test func artworkNeverBelow200() {
