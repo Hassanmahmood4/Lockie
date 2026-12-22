@@ -22,7 +22,7 @@ final class ScreenEditorController {
         }
         guard let screen = NSScreen.screens.first else { return }
         let window = OverlayWindow(screen: screen)
-        let editor = ScreenEditorView(services: services, initialLayout: layout) { [weak self] in self?.hide() }
+        let editor = ScreenEditorView(services: services, initialLayout: layout, topInset: screen.safeAreaInsets.top) { [weak self] in self?.hide() }
         window.contentView = NSHostingView(rootView: editor)
         self.window = window
         services.beginObserving()
@@ -50,14 +50,17 @@ final class ScreenEditorController {
 
 struct ScreenEditorView: View {
     let services: AmbientServices
+    /// The notch's height on screens that have one, so the top bar sits below it.
+    let topInset: CGFloat
     let close: () -> Void
 
     @State private var layout: PlayerLayout
     @State private var dragStart: (settings: ClockSettings, size: CGSize)?
     @FocusState private var handleFocused: Bool
 
-    init(services: AmbientServices, initialLayout: PlayerLayout, close: @escaping () -> Void) {
+    init(services: AmbientServices, initialLayout: PlayerLayout, topInset: CGFloat = 0, close: @escaping () -> Void) {
         self.services = services
+        self.topInset = topInset
         self.close = close
         _layout = State(initialValue: initialLayout)
     }
@@ -88,7 +91,7 @@ struct ScreenEditorView: View {
                 }
 
                 topBar
-                    .padding(.top, 24)
+                    .padding(.top, topInset + 16)
                     .padding(.horizontal, 28)
 
                 bottomBar
@@ -171,8 +174,6 @@ struct ScreenEditorView: View {
                 .buttonBorderShape(.circle)
                 .controlSize(.large)
                 .keyboardShortcut(.cancelAction)
-
-            Spacer()
 
             Picker("View", selection: $layout) {
                 Text("Small Player").tag(PlayerLayout.compact)
