@@ -93,8 +93,8 @@ It must look like an app Apple would ship with macOS 26.
 
 ### Compact player
 
-- Glass panel of 440 x 210, corner radius 40, centred horizontally, top edge at 460.
-- Artwork thumbnail of 84 at the top left, with title, artist and a small waveform symbol beside it.
+- Glass panel of 380 x 180, corner radius 34, centred horizontally, top edge at 460. (Reduced from 440 x 210 at the user's request.)
+- Artwork thumbnail of 70 at the top left, with title, artist and a small waveform symbol beside it.
 - Below: elapsed time, progress bar and remaining time. Then previous, play/pause and next.
 - Dragging the progress bar seeks.
 - When the clock is tall, the panel moves down. Its top edge never goes below 572, so it stays above the password field.

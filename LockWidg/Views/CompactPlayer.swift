@@ -16,7 +16,7 @@ struct CompactPlayer: View {
         let side = AmbientLayout.thumbnailSide * scale
 
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 14 * scale) {
+            HStack(alignment: .center, spacing: 12 * scale) {
                 Button(action: onArtworkTap) {
                     ArtworkImage(image: spotify.artwork, cornerRatio: 0.16)
                         .matchedArtwork(id: "artwork", in: artworkNamespace, enabled: matchesArtwork)
@@ -27,17 +27,17 @@ struct CompactPlayer: View {
 
                 VStack(alignment: .leading, spacing: 3 * scale) {
                     Text(track?.name.nonEmpty ?? "Unknown Track")
-                        .font(.system(size: 17 * scale, weight: .semibold))
+                        .font(.system(size: 15 * scale, weight: .semibold))
                         .foregroundStyle(.primary)
                     Text(track?.artist.nonEmpty ?? "Unknown Artist")
-                        .font(.system(size: 15 * scale))
+                        .font(.system(size: 13 * scale))
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Image(systemName: "waveform")
-                    .font(.system(size: 16 * scale, weight: .medium))
+                    .font(.system(size: 14 * scale, weight: .medium))
                     .foregroundStyle(.secondary)
                     .symbolEffect(
                         .variableColor.iterative,
@@ -48,13 +48,13 @@ struct CompactPlayer: View {
             }
 
             ProgressRow(spotify: spotify, scale: scale)
-                .padding(.top, 10 * scale)
+                .padding(.top, 8 * scale)
 
-            TransportControls(spotify: spotify, scale: scale, symbolSize: 22)
+            TransportControls(spotify: spotify, scale: scale, symbolSize: 19)
                 .padding(.top, 2 * scale)
         }
-        .padding(.horizontal, 22 * scale)
-        .padding(.vertical, 20 * scale)
+        .padding(.horizontal, 18 * scale)
+        .padding(.vertical, 16 * scale)
         .frame(
             width: AmbientLayout.compactPanelSize.width * scale,
             height: AmbientLayout.compactPanelSize.height * scale

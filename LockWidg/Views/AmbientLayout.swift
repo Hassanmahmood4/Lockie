@@ -11,12 +11,12 @@ struct AmbientLayout: Equatable, Sendable {
     static let clockGap: CGFloat = 28
 
     // Compact player
-    static let compactPanelSize = CGSize(width: 440, height: 210)
-    static let compactPanelRadius: CGFloat = 40
+    static let compactPanelSize = CGSize(width: 380, height: 180)
+    static let compactPanelRadius: CGFloat = 34
     static let compactPanelTop: CGFloat = 460
     /// Stays above the password field.
     static let compactPanelMaxTop: CGFloat = 572
-    static let thumbnailSide: CGFloat = 84
+    static let thumbnailSide: CGFloat = 70
 
     // Full artwork view
     static let artworkBottom: CGFloat = 600
