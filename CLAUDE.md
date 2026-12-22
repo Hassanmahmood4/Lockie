@@ -245,7 +245,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
   Record the answers in "Lock screen findings". Stop there and wait for me.
 - [x] **2. App shell.** Menu bar item, full-screen overlay, global shortcut, Escape to close.
-- [ ] **3. Spotify service.** Live track, artwork and state as plain text, with working controls and the permission flow.
+- [x] **3. Spotify service.** Live track, artwork and state as plain text, with working controls and the permission flow.
 - [ ] **4. Players.** Compact player, then the full artwork view, then the click transition.
 - [ ] **5. Clock.** Standard style first, then Stretch with tests, then the other five. Add battery and the switch between player and clock.
 - [ ] **6. Weather.** City search, caching and the offline state.
