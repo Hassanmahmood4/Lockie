@@ -1,0 +1,55 @@
+name: LockWidg
+
+options:
+  bundleIdPrefix: io.github.hassanmahmood4
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  LockWidg:
+    type: application
+    platform: macOS
+    sources:
+      - path: LockWidg
+    info:
+      path: LockWidg/Info.plist
+      properties:
+        CFBundleDisplayName: LockWidg
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        LSUIElement: true
+        NSAppleEventsUsageDescription: LockWidg controls Spotify to show and play your music.
+    entitlements:
+      path: LockWidg/LockWidg.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hassanmahmood4.lockwidg
+        ENABLE_HARDENED_RUNTIME: YES
+    scheme:
+      testTargets:
+        - LockWidgTests
+
+  LockWidgTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LockWidgTests
+    dependencies:
+      - target: LockWidg
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hassanmahmood4.lockwidg.tests
+        GENERATE_INFOPLIST_FILE: YES
