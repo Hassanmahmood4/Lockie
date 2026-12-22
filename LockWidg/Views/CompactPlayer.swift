@@ -10,6 +10,7 @@ struct CompactPlayer: View {
     let onArtworkTap: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.playerPaused) private var paused
 
     var body: some View {
         let track = spotify.playback.track
@@ -21,6 +22,9 @@ struct CompactPlayer: View {
                     ArtworkImage(image: spotify.artwork)
                         .matchedArtwork(id: "artwork", in: artworkNamespace, enabled: matchesArtwork)
                         .frame(width: side, height: side)
+                        .scaleEffect(paused ? PausedLook.artworkScale : 1)
+                        .opacity(paused ? 0.85 : 1)
+                        .animation(PausedLook.animation, value: paused)
                 }
                 .buttonStyle(.plain)
                 .zIndex(1)
@@ -49,6 +53,7 @@ struct CompactPlayer: View {
                     .accessibilityHidden(true)
                 }
                 .modifier(PanelContentFade())
+                .modifier(PausedContent())
             }
 
             Group {
@@ -107,4 +112,16 @@ struct PanelContentFade: ViewModifier {
 enum AmbientMotion {
     static let layoutChange = Animation.smooth(duration: 0.5)
     static let contentFade = Animation.easeOut(duration: 0.3).delay(0.12)
+}
+
+/// Dims the title and artist smoothly while paused. The progress bar and
+/// buttons stay clear, so Play is easy to find.
+struct PausedContent: ViewModifier {
+    @Environment(\.playerPaused) private var paused
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(paused ? PausedLook.contentOpacity : 1)
+            .animation(PausedLook.animation, value: paused)
+    }
 }

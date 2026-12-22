@@ -84,8 +84,7 @@ struct AmbientView: View {
 
                 if case .player(let dimmed) = mode {
                     players(showsFull: showsFull, clockBottom: clockBottom, scale: scale)
-                        .opacity(dimmed ? 0.5 : 1)
-                        .animation(.easeInOut(duration: 0.4), value: dimmed)
+                        .environment(\.playerPaused, dimmed)
                         .transition(.opacity)
                 }
             }

@@ -49,6 +49,10 @@ final class SpotifyService: SpotifyServicing {
     @ObservationIgnored private var workspaceObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var isSyncing = false
+    /// After play or pause is pressed, the state shown at once, kept until
+    /// Spotify confirms it or a short time passes. Stops a sync that was
+    /// already on its way from flipping the view back for a moment.
+    @ObservationIgnored private var expectedState: (state: SpotifyPlayerState, until: Date)?
     @ObservationIgnored private var needsResync = false
     @ObservationIgnored private var artworkURL: URL?
     @ObservationIgnored private let defaults: UserDefaults
@@ -180,6 +184,17 @@ final class SpotifyService: SpotifyServicing {
     }
 
     private func apply(_ newPlayback: SpotifyPlayback) {
+        var newPlayback = newPlayback
+        if let expected = expectedState {
+            if newPlayback.state == expected.state || Date.now > expected.until || newPlayback.state == .notRunning {
+                expectedState = nil
+            } else {
+                // Spotify has not caught up yet: keep what the user pressed.
+                newPlayback.state = playback.state
+                newPlayback.position = playback.position
+                newPlayback.positionDate = playback.positionDate
+            }
+        }
         if playback != newPlayback { playback = newPlayback }
         loadArtwork(for: newPlayback.track?.artworkURL)
     }
@@ -222,6 +237,7 @@ final class SpotifyService: SpotifyServicing {
         updated.position = playback.position(at: .now)
         updated.positionDate = .now
         updated.state = playback.state == .playing ? .paused : .playing
+        expectedState = (updated.state, .now + 2)
         playback = updated
         await command(Self.timed("tell application id \"com.spotify.client\" to playpause"))
     }

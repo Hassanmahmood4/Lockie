@@ -127,7 +127,8 @@ struct TransportControls: View {
             button(isPlaying ? "Pause" : "Play", symbol: isPlaying ? "pause.fill" : "play.fill", large: true) {
                 await spotify.playPause()
             }
-            .contentTransition(.symbolEffect(.replace))
+            .contentTransition(.symbolEffect(.replace.downUp.byLayer))
+            .animation(.smooth(duration: 0.3), value: isPlaying)
             button("Next", symbol: "forward.fill") { await spotify.nextTrack() }
         }
         .foregroundStyle(.primary)
@@ -148,4 +149,17 @@ struct TransportControls: View {
         .frame(width: 44 * scale, height: 44 * scale)
         .contentShape(Rectangle())
     }
+}
+
+extension EnvironmentValues {
+    /// True while playback is paused, for the gentle paused look.
+    @Entry var playerPaused = false
+}
+
+/// How the players look while paused: the artwork eases back a little and
+/// the text dims, as in Apple's own music apps. The glass is left alone.
+enum PausedLook {
+    static let artworkScale: CGFloat = 0.9
+    static let contentOpacity: Double = 0.6
+    static let animation = Animation.smooth(duration: 0.45)
 }

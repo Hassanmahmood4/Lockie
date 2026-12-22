@@ -9,12 +9,17 @@ struct LargeArtwork: View {
     let matchesArtwork: Bool
     let onTap: () -> Void
 
+    @Environment(\.playerPaused) private var paused
+
     var body: some View {
         Button(action: onTap) {
             ArtworkImage(image: spotify.artwork)
                 .matchedArtwork(id: "artwork", in: artworkNamespace, enabled: matchesArtwork)
                 .frame(width: side * scale, height: side * scale)
-                .shadow(color: .black.opacity(0.35), radius: 30 * scale, y: 12 * scale)
+                .shadow(color: .black.opacity(paused ? 0.2 : 0.35), radius: (paused ? 16 : 30) * scale, y: (paused ? 6 : 12) * scale)
+                .scaleEffect(paused ? PausedLook.artworkScale : 1)
+                .opacity(paused ? 0.85 : 1)
+                .animation(PausedLook.animation, value: paused)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Show small player")
@@ -40,6 +45,7 @@ struct FullPlayerControls: View {
                     .foregroundStyle(.secondary)
             }
             .lineLimit(1)
+            .modifier(PausedContent())
 
             ProgressRow(spotify: spotify, scale: scale)
                 .padding(.top, 6 * scale)
