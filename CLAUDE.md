@@ -94,7 +94,7 @@ It must look like an app Apple would ship with macOS 26.
 ### Compact player
 
 - Glass panel of 340 x 160, corner radius 30, centred horizontally, top edge at 556. (Reduced from 440 x 210, and moved down from 460, at the user's request.) Clear glass with a black tint of 0.2, shared with the full view's controls. Its bottom edge (716) sits just above the system lock screen message, whose text starts near 741; the user's photo on 2026-12-22 placed the message there, with the profile picture from about 780.
-- Artwork thumbnail of 62 at the top left, with title, artist and a small waveform beside it. The waveform's bars move while music plays and stop when paused, in Low Power Mode and with Reduce Motion.
+- Artwork thumbnail of 62 at the top left, with title, artist and a small waveform beside it. The waveform is a still `waveform` symbol in the artwork's colour (the user's choice, 2026-12-23: animated versions looked unnatural or cost too much CPU).
 - Below: elapsed time, progress bar and remaining time. Then previous, play/pause and next, centred, with a loop button at the right (Spotify's `repeating`, on or off).
 - The progress bar's played part, the waveform and the loop button (when on) take the artwork's colour (`PlayerTint`: the artwork tint made vivid and bright; grey artwork gives white). The colour crossfades on track change.
 - Dragging the progress bar seeks.
@@ -234,7 +234,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - No timers or animations while nothing is visible.
 - Clock updates once a minute, on the minute.
 - For `TimelineView`, use `.everyMinute` or `.periodic`. `.animation(minimumInterval:)` still runs every frame: it cost 26% CPU in the player.
-- Nothing may move inside a glass panel. A SwiftUI symbol effect (`variableColor`) on the waveform inside the compact player's glass cost about 45% CPU; Core Animation bars inside it still cost 20-35%. The waveform is now Core Animation bars (`WaveformBars`) in an overlay on top of the glass: about 1-2%.
+- Nothing may move inside a glass panel. A SwiftUI symbol effect (`variableColor`) on the waveform inside the compact player's glass cost about 45% CPU; Core Animation bars inside it still cost 20-35%. A SwiftUI symbol effect on top of the glass still cost about 40%. The waveform is now still.
 - Artwork cache limited to 50 MB.
 
 ## Build order

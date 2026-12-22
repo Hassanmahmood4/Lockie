@@ -1,4 +1,3 @@
-import QuartzCore
 import SwiftUI
 
 /// The glass panel: artwork, title and artist, progress, and controls.
@@ -44,9 +43,11 @@ struct CompactPlayer: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                // Room for the waveform, which is drawn on top of the glass.
-                Color.clear
-                    .frame(width: 22 * scale, height: 18 * scale)
+                Image(systemName: "waveform")
+                    .font(.system(size: 15 * scale, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .animation(.easeInOut(duration: 0.6), value: tint)
+                    .accessibilityHidden(true)
                 }
                 .modifier(PanelContentFade())
                 .modifier(PausedContent())
@@ -69,24 +70,6 @@ struct CompactPlayer: View {
         )
         .glassEffect(.clear.tint(.black.opacity(AmbientLayout.panelTint)), in: .rect(cornerRadius: AmbientLayout.compactPanelRadius * scale))
         .glassEffectID("panel", in: glassNamespace)
-        // On top of the glass, not inside it: moving content inside the glass
-        // makes the glass redraw every frame.
-        .overlay(alignment: .topTrailing) {
-            WaveformSymbol(
-                color: NSColor(tint),
-                pointSize: 17 * scale,
-                isAnimating: spotify.playback.state == .playing
-                    && !reduceMotion
-                    && !ProcessInfo.processInfo.isLowPowerModeEnabled
-            )
-            .frame(width: 22 * scale, height: 18 * scale)
-            .padding(.trailing, 16 * scale)
-            .padding(.top, 14 * scale + (side - 14 * scale) / 2)
-            .modifier(PanelContentFade())
-            .modifier(PausedContent())
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
     }
 }
 
@@ -152,118 +135,5 @@ enum PlayerTint {
         // Grey artwork stays white rather than a muddy grey.
         guard saturation > 0.08 else { return .white }
         return Color(hue: hue, saturation: min(max(saturation * 1.6, 0.45), 0.75), brightness: max(brightness, 0.95))
-    }
-}
-
-/// Apple's `waveform` symbol, filling bar by bar while music plays, as the
-/// system's variable colour effect does.
-///
-/// A SwiftUI symbol effect redraws the app every frame (about 40% CPU here).
-/// Instead, the system draws the symbol once at each fill level, and Core
-/// Animation steps through those pictures in the system's renderer, so the
-/// app does no work per frame.
-struct WaveformSymbol: NSViewRepresentable {
-    let color: NSColor
-    let pointSize: CGFloat
-    let isAnimating: Bool
-
-    func makeNSView(context: Context) -> WaveformSymbolView { WaveformSymbolView() }
-
-    func updateNSView(_ view: WaveformSymbolView, context: Context) {
-        view.update(color: color, pointSize: pointSize, animating: isAnimating)
-    }
-}
-
-final class WaveformSymbolView: NSView {
-    private let symbol = CALayer()
-    /// Fill levels, rising then falling, like the system's effect.
-    private static let levels: [Double] = [0.2, 0.45, 0.7, 1, 0.7, 0.45]
-    private static let fullIndex = 3
-    private var key: String?
-    private var frames: [CGImage] = []
-    private var animating = false
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        symbol.contentsGravity = .center
-        layer?.addSublayer(symbol)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        symbol.frame = bounds
-        CATransaction.commit()
-    }
-
-    override func viewDidChangeBackingProperties() {
-        super.viewDidChangeBackingProperties()
-        key = nil
-        render()
-    }
-
-    private var color = NSColor.white
-    private var pointSize: CGFloat = 15
-
-    func update(color: NSColor, pointSize: CGFloat, animating newValue: Bool) {
-        self.color = color
-        self.pointSize = pointSize
-        let changed = render()
-        guard changed || newValue != animating else { return }
-        animating = newValue
-        symbol.removeAnimation(forKey: "fill")
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        // Still: fully drawn, as the plain symbol.
-        symbol.contents = frames.indices.contains(Self.fullIndex) ? frames[Self.fullIndex] : nil
-        CATransaction.commit()
-        guard newValue, !frames.isEmpty else { return }
-        let fill = CAKeyframeAnimation(keyPath: "contents")
-        fill.values = frames
-        fill.calculationMode = .discrete
-        fill.duration = 1.2
-        fill.repeatCount = .infinity
-        // The picture changes five times a second; no need for more frames.
-        fill.preferredFrameRateRange = CAFrameRateRange(minimum: 5, maximum: 10, preferred: 10)
-        symbol.add(fill, forKey: "fill")
-    }
-
-    /// Draws the frames again if the colour, size or screen changed.
-    @discardableResult
-    private func render() -> Bool {
-        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        let rgb = color.usingColorSpace(.sRGB) ?? .white
-        let newKey = "\(rgb.redComponent),\(rgb.greenComponent),\(rgb.blueComponent)|\(pointSize)|\(scale)"
-        guard newKey != key else { return false }
-        key = newKey
-        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .bold)
-            .applying(.init(paletteColors: [rgb]))
-        frames = Self.levels.compactMap { level in
-            guard let image = NSImage(systemSymbolName: "waveform", variableValue: level, accessibilityDescription: nil)?
-                .withSymbolConfiguration(configuration),
-                let context = CGContext(
-                    data: nil,
-                    width: Int((image.size.width * scale).rounded(.up)),
-                    height: Int((image.size.height * scale).rounded(.up)),
-                    bitsPerComponent: 8,
-                    bytesPerRow: 0,
-                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                )
-            else { return nil }
-            context.scaleBy(x: scale, y: scale)
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-            image.draw(in: CGRect(origin: .zero, size: image.size))
-            NSGraphicsContext.restoreGraphicsState()
-            return context.makeImage()
-        }
-        symbol.contentsScale = scale
-        return true
     }
 }
