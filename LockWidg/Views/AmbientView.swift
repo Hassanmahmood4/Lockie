@@ -108,14 +108,10 @@ struct AmbientView: View {
                 WallpaperView(wallpaper: services.wallpaper)
             }
             if showsFull {
+                // Fills the whole screen, on the lock screen too, at the
+                // user's request: the system login items are hidden under it,
+                // but typing and Touch ID still reach them.
                 ArtworkBackground(image: spotify.artwork, scale: scale)
-                    .mask {
-                        if context == .lockScreen {
-                            LoginSpotlightMask(scale: scale)
-                        } else {
-                            Rectangle()
-                        }
-                    }
                     .transition(.opacity)
             }
         }
@@ -221,36 +217,3 @@ struct WallpaperView: View {
 }
 #endif
 
-/// Covers the whole screen except a soft oval around the system's lock screen
-/// message, picture and password prompt, so they are never hidden.
-private struct LoginSpotlightMask: View {
-    let scale: CGFloat
-
-    var body: some View {
-        GeometryReader { proxy in
-            let feather = AmbientLayout.loginSpotFeather * scale
-            let radiusX = AmbientLayout.loginSpotRadius.width * scale + feather
-            let radiusY = AmbientLayout.loginSpotRadius.height * scale + feather
-            let solid = 1 - feather / radiusY
-
-            ZStack {
-                Color.black
-                Circle()
-                    .fill(RadialGradient(
-                        stops: [
-                            .init(color: .black, location: solid),
-                            .init(color: .clear, location: 1),
-                        ],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: radiusY
-                    ))
-                    .frame(width: radiusY * 2, height: radiusY * 2)
-                    .scaleEffect(x: radiusX / radiusY, y: 1)
-                    .position(x: proxy.size.width / 2, y: AmbientLayout.loginSpotCenterY * scale)
-                    .blendMode(.destinationOut)
-            }
-            .compositingGroup()
-        }
-    }
-}
