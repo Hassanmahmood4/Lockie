@@ -44,6 +44,8 @@ struct AmbientView: View {
     @Namespace private var artworkNamespace
     @Namespace private var glassNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Set while the artwork flies back into the small player.
+    @State private var landing = false
 
     private var spotify: any SpotifyServicing { services.spotify }
     private var state: AmbientState { services.state }
@@ -66,7 +68,7 @@ struct AmbientView: View {
             )
 
             ZStack(alignment: .top) {
-                background(showsFull: showsFull, scale: scale)
+                background(showsFull: showsFull, scale: scale, bloomCenter: bloomCenter(size: geometry.size, scale: scale))
 
                 ClockBlock(
                     settings: clockSettings,
@@ -78,7 +80,9 @@ struct AmbientView: View {
                     scale: scale
                 )
                 .id(clockLayout)
-                .transition(.opacity)
+                // The clock gently shrinks or grows as it swaps to the other
+                // view's look, instead of simply cutting.
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.94, anchor: .top).combined(with: .opacity))
                 .padding(.top, AmbientLayout.clockTop * scale)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
@@ -102,7 +106,7 @@ struct AmbientView: View {
     // MARK: Background
 
     @ViewBuilder
-    private func background(showsFull: Bool, scale: CGFloat) -> some View {
+    private func background(showsFull: Bool, scale: CGFloat, bloomCenter: UnitPoint) -> some View {
         ZStack {
             if context != .lockScreen {
                 WallpaperView(wallpaper: services.wallpaper)
@@ -112,7 +116,7 @@ struct AmbientView: View {
                 // user's request: the system login items are hidden under it,
                 // but typing and Touch ID still reach them.
                 ArtworkBackground(image: spotify.artwork, scale: scale)
-                    .transition(.opacity)
+                    .transition(reduceMotion ? .opacity : .bloom(from: bloomCenter))
             }
         }
         .ignoresSafeArea()
@@ -132,9 +136,21 @@ struct AmbientView: View {
         reduceMotion ? .opacity : .identity
     }
 
-    private func setLayout(_ layout: PlayerLayout) {
-        guard forcedLayout == nil else { return }
+    @discardableResult
+    private func setLayout(_ layout: PlayerLayout) -> Bool {
+        guard forcedLayout == nil else { return false }
+        landing = layout == .compact && !reduceMotion
         withAnimation(transition) { state.playerLayout = layout }
+        return true
+    }
+
+    /// Where the big artwork sits, so the blurred background blooms out of it.
+    private func bloomCenter(size: CGSize, scale: CGFloat) -> UnitPoint {
+        let fullClock = services.settings.clock(for: .full)
+        let clockBottom = ClockBlock.bottom(settings: fullClock, layout: .full, weather: services.weather, battery: services.battery)
+        let side = AmbientLayout.artworkSide(clockBottom: clockBottom)
+        let centreY = (AmbientLayout.artworkBottom - side / 2) * scale
+        return UnitPoint(x: 0.5, y: centreY / max(size.height, 1))
     }
 
     @ViewBuilder
@@ -163,7 +179,9 @@ struct AmbientView: View {
                         scale: scale,
                         artworkNamespace: artworkNamespace,
                         glassNamespace: glassNamespace,
-                        matchesArtwork: !reduceMotion
+                        matchesArtwork: !reduceMotion,
+                        landsLifted: landing,
+                        onLanded: { landing = false }
                     ) { setLayout(.full) }
                     .padding(.top, AmbientLayout.compactPanelTop(clockBottom: clockBottom) * scale)
                     .transition(panelTransition)
@@ -225,3 +243,45 @@ struct WallpaperView: View {
 }
 #endif
 
+
+// MARK: Bloom
+
+/// Reveals a view as a soft circle growing out of one point, so the blurred
+/// background spreads outward from the big artwork.
+private struct BloomMask: ViewModifier, @MainActor Animatable {
+    var progress: CGFloat
+    let center: UnitPoint
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.mask {
+            GeometryReader { proxy in
+                let reach = hypot(proxy.size.width, proxy.size.height)
+                RadialGradient(
+                    stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black, location: 0.7),
+                        .init(color: .clear, location: 1),
+                    ],
+                    center: center,
+                    startRadius: 0,
+                    endRadius: max(reach * progress, 1)
+                )
+            }
+        }
+    }
+}
+
+extension AnyTransition {
+    static func bloom(from center: UnitPoint) -> AnyTransition {
+        .modifier(
+            active: BloomMask(progress: 0.08, center: center),
+            identity: BloomMask(progress: 1, center: center)
+        )
+        .combined(with: .opacity)
+    }
+}
