@@ -1,0 +1,338 @@
+import AppKit
+import Carbon
+import Observation
+import OSLog
+
+@MainActor
+protocol SpotifyServicing: AnyObject, Observable {
+    var playback: SpotifyPlayback { get }
+    var authorization: SpotifyAuthorization { get }
+    var artwork: NSImage? { get }
+
+    /// Call while a view shows Spotify. Listening and polling run only
+    /// between the first begin and the last end.
+    func beginObserving()
+    func endObserving()
+
+    func checkAuthorization() async
+    func requestAuthorization() async
+    func playPause() async
+    func nextTrack() async
+    func previousTrack() async
+    func seek(to seconds: TimeInterval) async
+}
+
+/// Controls the Spotify desktop app through Apple Events.
+///
+/// Uses the undocumented distributed notification
+/// `com.spotify.client.PlaybackStateChanged` only as a hint to resync, so the
+/// service still works, with polling alone, if Spotify stops sending it.
+@MainActor
+@Observable
+final class SpotifyService: SpotifyServicing {
+    nonisolated static let bundleIdentifier = "com.spotify.client"
+
+    private(set) var playback = SpotifyPlayback.notRunning
+    private(set) var authorization = SpotifyAuthorization.unknown
+    private(set) var artwork: NSImage?
+
+    @ObservationIgnored private let runner = AppleScriptRunner()
+    @ObservationIgnored private let artworkCache = ArtworkCache()
+    @ObservationIgnored private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "Spotify")
+
+    @ObservationIgnored private var observerCount = 0
+    @ObservationIgnored private var distributedObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var workspaceObservers: [any NSObjectProtocol] = []
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private var isSyncing = false
+    @ObservationIgnored private var needsResync = false
+    @ObservationIgnored private var artworkURL: URL?
+
+    static var isRunning: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).isEmpty
+    }
+
+    // MARK: Observing
+
+    func beginObserving() {
+        observerCount += 1
+        guard observerCount == 1 else { return }
+
+        distributedObserver = DistributedNotificationCenter.default().addObserver(
+            forName: .init("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleSync() }
+        }
+
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            workspaceObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                guard app?.bundleIdentifier == SpotifyService.bundleIdentifier else { return }
+                MainActor.assumeIsolated { self?.scheduleSync() }
+            })
+        }
+
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let interval: Duration = PowerSource.prefersSaving ? .seconds(10) : .seconds(5)
+                try? await Task.sleep(for: interval, tolerance: .seconds(1))
+                guard !Task.isCancelled else { return }
+                await self?.sync()
+            }
+        }
+
+        scheduleSync()
+    }
+
+    func endObserving() {
+        observerCount = max(0, observerCount - 1)
+        guard observerCount == 0 else { return }
+
+        if let distributedObserver {
+            DistributedNotificationCenter.default().removeObserver(distributedObserver)
+        }
+        distributedObserver = nil
+        workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        workspaceObservers.removeAll()
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    // MARK: Permission
+
+    func checkAuthorization() async {
+        await updateAuthorization(ask: false)
+    }
+
+    func requestAuthorization() async {
+        await updateAuthorization(ask: true)
+        if authorization == .granted { await sync() }
+    }
+
+    private func updateAuthorization(ask: Bool) async {
+        guard Self.isRunning else { return }
+        let status = await runner.automationPermission(bundleIdentifier: Self.bundleIdentifier, ask: ask)
+        switch Int(status) {
+        case Int(noErr): authorization = .granted
+        case Int(errAEEventNotPermitted): authorization = .denied
+        case Int(errAEEventWouldRequireUserConsent): authorization = .notDetermined
+        default: logger.info("Permission check returned \(status)")
+        }
+    }
+
+    // MARK: Sync
+
+    private func scheduleSync() {
+        Task { await sync() }
+    }
+
+    /// Reads the full state. Overlapping requests collapse into one extra run.
+    func sync() async {
+        guard !isSyncing else {
+            needsResync = true
+            return
+        }
+        isSyncing = true
+        defer { isSyncing = false }
+
+        repeat {
+            needsResync = false
+            await syncOnce()
+        } while needsResync
+    }
+
+    private func syncOnce() async {
+        guard Self.isRunning else {
+            apply(.notRunning)
+            return
+        }
+        if authorization != .granted {
+            await updateAuthorization(ask: false)
+            guard authorization == .granted else { return }
+        }
+        do {
+            let snapshot = try await runner.run(Self.statusScript, transform: SpotifySnapshot.init(descriptor:))
+            // Spotify may have quit while the script ran.
+            guard Self.isRunning else {
+                apply(.notRunning)
+                return
+            }
+            apply(SpotifyPlayback(state: snapshot.state, track: snapshot.track, position: snapshot.position, positionDate: .now))
+        } catch let error as AppleScriptError {
+            handle(error)
+        } catch {
+            logger.error("Sync failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func apply(_ newPlayback: SpotifyPlayback) {
+        if playback != newPlayback { playback = newPlayback }
+        loadArtwork(for: newPlayback.track?.artworkURL)
+    }
+
+    private func loadArtwork(for url: URL?) {
+        guard url != artworkURL else { return }
+        artworkURL = url
+        guard let url else {
+            artwork = nil
+            return
+        }
+        Task {
+            let data = await artworkCache.data(for: url)
+            // Ignore a late result if the track changed meanwhile.
+            guard artworkURL == url else { return }
+            artwork = data.flatMap(NSImage.init(data:))
+        }
+    }
+
+    private func handle(_ error: AppleScriptError) {
+        if error.isNotPermitted {
+            authorization = .denied
+        } else {
+            logger.error("Script error \(error.code): \(error.message, privacy: .public)")
+        }
+    }
+
+    // MARK: Controls
+
+    func playPause() async {
+        guard canControl else { return }
+        // Show the change at once; the sync below corrects it if needed.
+        var updated = playback
+        updated.position = playback.position(at: .now)
+        updated.positionDate = .now
+        updated.state = playback.state == .playing ? .paused : .playing
+        playback = updated
+        await command("tell application id \"com.spotify.client\" to playpause")
+    }
+
+    func nextTrack() async {
+        guard canControl else { return }
+        await command("tell application id \"com.spotify.client\" to next track")
+    }
+
+    func previousTrack() async {
+        guard canControl else { return }
+        await command("tell application id \"com.spotify.client\" to previous track")
+    }
+
+    func seek(to seconds: TimeInterval) async {
+        guard canControl else { return }
+        let target = max(0, min(seconds, playback.track?.duration ?? seconds))
+        var updated = playback
+        updated.position = target
+        updated.positionDate = .now
+        playback = updated
+        let value = String(format: "%.2f", target)
+        await command("tell application id \"com.spotify.client\" to set player position to \(value)", cache: false)
+    }
+
+    private var canControl: Bool {
+        Self.isRunning && authorization == .granted
+    }
+
+    private func command(_ source: String, cache: Bool = true) async {
+        do {
+            try await runner.run(source, cache: cache)
+        } catch let error as AppleScriptError {
+            handle(error)
+        } catch {
+            logger.error("Command failed: \(error.localizedDescription, privacy: .public)")
+        }
+        await sync()
+    }
+
+    /// Every field has its own `try`, so one missing value never hides the rest.
+    private static let statusScript = """
+    tell application id "com.spotify.client"
+        set playerState to ""
+        set playerPosition to 0
+        set trackName to ""
+        set trackArtist to ""
+        set trackAlbum to ""
+        set trackArtwork to ""
+        set trackDuration to 0
+        set trackID to ""
+        try
+            set playerState to (player state as string)
+        end try
+        try
+            set playerPosition to player position
+        end try
+        try
+            set trackName to name of current track
+        end try
+        try
+            set trackArtist to artist of current track
+        end try
+        try
+            set trackAlbum to album of current track
+        end try
+        try
+            set trackArtwork to artwork url of current track
+        end try
+        try
+            set trackDuration to duration of current track
+        end try
+        try
+            set trackID to id of current track
+        end try
+        return {playerState, playerPosition, trackName, trackArtist, trackAlbum, trackArtwork, trackDuration, trackID}
+    end tell
+    """
+
+    static func openAutomationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}
+
+#if DEBUG
+/// For previews and tests.
+@MainActor
+@Observable
+final class FakeSpotifyService: SpotifyServicing {
+    var playback: SpotifyPlayback
+    var authorization: SpotifyAuthorization
+    var artwork: NSImage?
+
+    init(
+        playback: SpotifyPlayback = SpotifyPlayback(
+            state: .playing,
+            track: SpotifyTrack(
+                id: "spotify:track:preview",
+                name: "Preview Song",
+                artist: "Preview Artist",
+                album: "Preview Album",
+                artworkURL: nil,
+                duration: 215,
+                rawDuration: 215_000
+            ),
+            position: 42,
+            positionDate: .now
+        ),
+        authorization: SpotifyAuthorization = .granted
+    ) {
+        self.playback = playback
+        self.authorization = authorization
+    }
+
+    func beginObserving() {}
+    func endObserving() {}
+    func checkAuthorization() async {}
+    func requestAuthorization() async { authorization = .granted }
+    func playPause() async {
+        playback.position = playback.position(at: .now)
+        playback.positionDate = .now
+        playback.state = playback.state == .playing ? .paused : .playing
+    }
+    func nextTrack() async {}
+    func previousTrack() async {}
+    func seek(to seconds: TimeInterval) async {
+        playback.position = seconds
+        playback.positionDate = .now
+    }
+}
+#endif

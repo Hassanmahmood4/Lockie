@@ -6,6 +6,7 @@ import SwiftUI
 /// Everything is torn down on close, so nothing runs while hidden.
 @MainActor
 final class OverlayWindowController {
+    private let spotify: any SpotifyServicing
     private var window: OverlayWindow?
     private var keyMonitor: Any?
     private var screenObserver: (any NSObjectProtocol)?
@@ -13,6 +14,10 @@ final class OverlayWindowController {
     private let fadeDuration: TimeInterval = 0.3
 
     var isShown: Bool { window != nil }
+
+    init(spotify: any SpotifyServicing) {
+        self.spotify = spotify
+    }
 
     func toggle() {
         isShown ? hide() : show()
@@ -22,7 +27,8 @@ final class OverlayWindowController {
         guard window == nil, let screen = NSScreen.screens.first else { return }
 
         let window = OverlayWindow(screen: screen)
-        window.contentView = NSHostingView(rootView: AmbientView())
+        window.contentView = NSHostingView(rootView: AmbientView(spotify: spotify))
+        spotify.beginObserving()
         window.alphaValue = 0
         self.window = window
 
@@ -54,6 +60,7 @@ final class OverlayWindowController {
     func hide() {
         guard let window else { return }
         self.window = nil
+        spotify.endObserving()
 
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil

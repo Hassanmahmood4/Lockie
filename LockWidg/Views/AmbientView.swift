@@ -3,8 +3,11 @@ import SwiftUI
 /// Draws the full-screen view. Knows nothing about windows: OverlayWindow and,
 /// later, LockScreenHost both host it.
 ///
-/// Placeholder for step 2: the date and time. The real clock comes in step 5.
+/// Placeholder: the date and time, and Spotify as plain text. The real clock
+/// comes in step 5 and the players in step 4.
 struct AmbientView: View {
+    let spotify: any SpotifyServicing
+
     var body: some View {
         GeometryReader { geometry in
             let scale = min(geometry.size.width / 1440, geometry.size.height / 900)
@@ -19,6 +22,8 @@ struct AmbientView: View {
                         .font(.system(size: 140 * scale, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
+                    SpotifyDebugView(spotify: spotify, scale: scale)
+                        .padding(.top, 24 * scale)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -29,6 +34,6 @@ struct AmbientView: View {
 }
 
 #Preview {
-    AmbientView()
+    AmbientView(spotify: FakeSpotifyService())
         .frame(width: 1440, height: 900)
 }

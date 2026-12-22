@@ -225,7 +225,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Near 0% CPU and no wakeups while nothing is visible. Prefer system notifications to polling, and stop every timer, poll and animation when hidden.
 - On battery, or with Low Power Mode on (`ProcessInfo.isLowPowerModeEnabled`), sync Spotify less often and skip non-essential animations.
 - Allow tolerance on timers so macOS can group wakeups.
-- No network requests except weather, and only when it is due.
+- No network requests except weather, only when it is due, and album artwork, only when the track changes and it is not already cached.
 - Check energy use in Activity Monitor's Energy tab at the end of each step that adds ongoing work.
 - No timers or animations while nothing is visible.
 - Clock updates once a minute, on the minute.
@@ -242,7 +242,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
   6. Does the window disappear after unlocking?
 
   Record the answers in "Lock screen findings". Stop there and wait for me.
-- [ ] **2. App shell.** Menu bar item, full-screen overlay, global shortcut, Escape to close.
+- [x] **2. App shell.** Menu bar item, full-screen overlay, global shortcut, Escape to close.
 - [ ] **3. Spotify service.** Live track, artwork and state as plain text, with working controls and the permission flow.
 - [ ] **4. Players.** Compact player, then the full artwork view, then the click transition.
 - [ ] **5. Clock.** Standard style first, then Stretch with tests, then the other five. Add battery and the switch between player and clock.

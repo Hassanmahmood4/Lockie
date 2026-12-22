@@ -19,6 +19,17 @@ private struct MenuBarMenu: View {
         Button("Show LockWidg") { appDelegate.showOverlay() }
             .keyboardShortcut(GlobalShortcut.Combo.standard.swiftUIShortcut)
 
+        switch appDelegate.spotify.authorization {
+        case .granted:
+            EmptyView()
+        case .denied:
+            Divider()
+            Button("Open Automation Settings…") { SpotifyService.openAutomationSettings() }
+        case .unknown, .notDetermined:
+            Divider()
+            Button("Allow Spotify Access…") { appDelegate.requestSpotifyAccess() }
+        }
+
         Divider()
 
         Button("Quit LockWidg") { NSApplication.shared.terminate(nil) }
