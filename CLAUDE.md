@@ -247,12 +247,12 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
   Record the answers in "Lock screen findings". Stop there and wait for me.
 - [x] **2. App shell.** Menu bar item, full-screen overlay, global shortcut, Escape to close.
 - [x] **3. Spotify service.** Live track, artwork and state as plain text, with working controls and the permission flow.
-- [ ] **4. Players.** Compact player, then the full artwork view, then the click transition.
-- [ ] **5. Clock.** Standard style first, then Stretch with tests, then the other five. Add battery and the switch between player and clock.
-- [ ] **6. Weather.** City search, caching and the offline state.
-- [ ] **7. Settings window.** All preferences saved between launches, open at login, idle start.
-- [ ] **8. On-screen editor.** Corner handle and bottom bar.
-- [ ] **9. Lock screen.** The real `LockScreenHost`, using the findings from step 1, with a switch to turn it off.
+- [x] **4. Players.** Compact player, then the full artwork view, then the click transition.
+- [x] **5. Clock.** Standard style first, then Stretch with tests, then the other five. Add battery and the switch between player and clock.
+- [x] **6. Weather.** City search, caching and the offline state.
+- [x] **7. Settings window.** All preferences saved between launches, open at login, idle start.
+- [x] **8. On-screen editor.** Corner handle and bottom bar.
+- [x] **9. Lock screen.** The real `LockScreenHost`, using the findings from step 1, with a switch to turn it off.
 - [ ] **10. Depth.** Ship without it if it is unreliable.
 - [ ] **11. Release.** README, licence, app icon, signed and notarised download, GitHub release.
 
