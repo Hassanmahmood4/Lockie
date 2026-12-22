@@ -12,11 +12,11 @@ struct GeneralPane: View {
             Section("Lock Screen") {
                 Toggle("Show on the lock screen", isOn: $settings.showOnLockScreen)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("macOS shows its own large clock on the lock screen. Turn it off in System Settings so the two clocks do not overlap.")
+                    Text("macOS shows its own large clock on the lock screen. Turn it off so the two clocks do not overlap: in System Settings, search for \"large clock\" and set Show large clock to Never.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    Button("Open Lock Screen Settings") {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension") {
+                    Button("Open System Settings") {
+                        if let url = URL(string: "x-apple.systempreferences:") {
                             NSWorkspace.shared.open(url)
                         }
                     }
