@@ -56,33 +56,44 @@ struct ArtworkBackground: View {
 
     @State private var blurred: CGImage?
 
+    init(image: NSImage?, focus: UnitPoint) {
+        self.image = image
+        self.focus = focus
+        // A window opened later, such as the editor, starts with the blur
+        // already made, so it never shows an empty frame first.
+        _blurred = State(initialValue: BlurredArtwork.cached(image, quality: .background))
+    }
+
     var body: some View {
-        Color.black
+        // Clear until the blur is ready, so the wallpaper shows rather than
+        // black; then the blur fades in.
+        Color.clear
             .overlay {
                 if let blurred {
-                    Image(decorative: blurred, scale: 1)
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fill)
-                        // A little larger than the screen, so the softened
-                        // edges of the blur never show.
-                        .scaleEffect(1.15)
-                        .saturation(1.35)
-                        .id(ObjectIdentifier(blurred))
-                        .transition(.opacity)
-                }
-            }
-            .overlay {
-                GeometryReader { proxy in
-                    RadialGradient(
-                        stops: [
-                            .init(color: .black.opacity(AmbientLayout.backgroundCentreDim), location: 0),
-                            .init(color: .black.opacity(AmbientLayout.backgroundEdgeDim), location: 1),
-                        ],
-                        center: focus,
-                        startRadius: 0,
-                        endRadius: max(proxy.size.width, proxy.size.height) * 0.75
-                    )
+                    ZStack {
+                        Color.black
+                        Image(decorative: blurred, scale: 1)
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fill)
+                            // A little larger than the screen, so the softened
+                            // edges of the blur never show.
+                            .scaleEffect(1.15)
+                            .saturation(1.35)
+                        GeometryReader { proxy in
+                            RadialGradient(
+                                stops: [
+                                    .init(color: .black.opacity(AmbientLayout.backgroundCentreDim), location: 0),
+                                    .init(color: .black.opacity(AmbientLayout.backgroundEdgeDim), location: 1),
+                                ],
+                                center: focus,
+                                startRadius: 0,
+                                endRadius: max(proxy.size.width, proxy.size.height) * 0.75
+                            )
+                        }
+                    }
+                    .id(ObjectIdentifier(blurred))
+                    .transition(.opacity)
                 }
             }
             .animation(.easeInOut(duration: 0.6), value: blurred.map(ObjectIdentifier.init))
@@ -90,11 +101,11 @@ struct ArtworkBackground: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task(id: image.map(ObjectIdentifier.init)) {
-                guard let source = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                guard let image else {
                     blurred = nil
                     return
                 }
-                blurred = await BlurredArtwork.make(from: source, quality: .background)
+                blurred = await BlurredArtwork.make(from: image, quality: .background)
             }
     }
 }
@@ -110,6 +121,12 @@ struct ArtworkGlow: View {
 
     @Environment(\.playerPaused) private var paused
     @State private var blurred: CGImage?
+
+    init(image: NSImage?, diameter: CGFloat) {
+        self.image = image
+        self.diameter = diameter
+        _blurred = State(initialValue: BlurredArtwork.cached(image, quality: .glow))
+    }
 
     var body: some View {
         ZStack {
@@ -146,11 +163,11 @@ struct ArtworkGlow: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task(id: image.map(ObjectIdentifier.init)) {
-            guard let source = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            guard let image else {
                 blurred = nil
                 return
             }
-            blurred = await BlurredArtwork.make(from: source)
+            blurred = await BlurredArtwork.make(from: image, quality: .glow)
         }
     }
 }
@@ -169,13 +186,27 @@ enum BlurredArtwork {
         var radius: Double { self == .glow ? 6 : 12 }
     }
 
-    private static let cache = BlurCache()
+    /// The last few results, keyed by the artwork itself. A fresh CGImage
+    /// is made from an NSImage on every request, so it cannot be the key.
+    /// Holding the NSImage keeps its identity from being reused.
+    @MainActor private static var cache: [(artwork: NSImage, quality: Quality, image: CGImage)] = []
 
-    static func make(from source: CGImage, quality: Quality = .glow) async -> CGImage? {
-        let key = "\(ObjectIdentifier(source).hashValue)-\(quality.rawValue)"
-        if let cached = await cache.image(for: key) { return cached }
+    /// A blur already made for this artwork, if any. Instant.
+    @MainActor static func cached(_ artwork: NSImage?, quality: Quality) -> CGImage? {
+        guard let artwork else { return nil }
+        return cache.first { $0.artwork === artwork && $0.quality == quality }?.image
+    }
+
+    @MainActor static func make(from artwork: NSImage, quality: Quality) async -> CGImage? {
+        if let cached = cached(artwork, quality: quality) { return cached }
+        guard let source = artwork.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
         let result = await Task.detached(priority: .userInitiated) { render(source, quality: quality) }.value
-        if let result { await cache.store(result, for: key) }
+        if let result {
+            cache.removeAll { $0.artwork === artwork && $0.quality == quality }
+            cache.append((artwork, quality, result))
+            // Two songs' worth of background and glow.
+            if cache.count > 4 { cache.removeFirst() }
+        }
         return result
     }
 
@@ -193,16 +224,3 @@ enum BlurredArtwork {
 }
 
 /// Keeps the last few blurred backgrounds, so switching views is instant.
-private actor BlurCache {
-    private var images: [(key: String, image: CGImage)] = []
-
-    func image(for key: String) -> CGImage? {
-        images.first { $0.key == key }?.image
-    }
-
-    func store(_ image: CGImage, for key: String) {
-        images.removeAll { $0.key == key }
-        images.append((key, image))
-        if images.count > 4 { images.removeFirst() }
-    }
-}

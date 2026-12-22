@@ -25,12 +25,17 @@ final class ScreenEditorController {
         let window = OverlayWindow(screen: screen)
         let editor = ScreenEditorView(services: services, initialLayout: layout, topInset: screen.safeAreaInsets.top) { [weak self] in self?.hide() }
         window.contentView = NSHostingView(rootView: editor)
+        // Fades in, as the full-screen view does, so the window is never seen
+        // before its contents are drawn.
+        window.alphaValue = 0
         self.window = window
         services.beginObserving()
 
-        FullScreenPresence.begin(showing: window)
-        NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.3
+            window.animator().alphaValue = 1
+        }
 
         // The Colors window must float above the full-screen editor.
         colorPanelLevel = NSColorPanel.shared.level
@@ -54,9 +59,15 @@ final class ScreenEditorController {
         }
         colorPanelLevel = nil
         services.endObserving()
-        window.orderOut(nil)
-        window.contentView = nil
-        FullScreenPresence.end()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.25
+            window.animator().alphaValue = 0
+        } completionHandler: {
+            MainActor.assumeIsolated {
+                window.orderOut(nil)
+                window.contentView = nil
+            }
+        }
     }
 }
 

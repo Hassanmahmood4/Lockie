@@ -18,8 +18,6 @@ final class OverlayWindowController {
 
     /// Called with true when the view opens and false when it closes.
     var onVisibilityChange: ((Bool) -> Void)?
-    /// Called just before the window shows and LockWidg activates.
-    var onWillShow: (() -> Void)?
 
     init(services: AmbientServices) {
         self.services = services
@@ -38,9 +36,6 @@ final class OverlayWindowController {
         window.alphaValue = 0
         self.window = window
 
-        onWillShow?()
-        FullScreenPresence.begin(showing: window)
-        NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
         NSCursor.setHiddenUntilMouseMoves(true)
         NSAnimationContext.runAnimationGroup { context in
@@ -80,7 +75,6 @@ final class OverlayWindowController {
         screenObserver = nil
         updateKeepAwake()
         onVisibilityChange?(false)
-        FullScreenPresence.end()
 
         NSAnimationContext.runAnimationGroup { context in
             context.duration = fadeDuration
@@ -127,14 +121,21 @@ final class OverlayWindowController {
 }
 
 /// A borderless window above the menu bar and Dock, on every Space.
-final class OverlayWindow: NSWindow {
+///
+/// A non-activating panel: it takes keyboard focus without bringing LockWidg
+/// forward, so macOS never switches Spaces to reach the app's other windows,
+/// and it can join another app's full-screen Space.
+final class OverlayWindow: NSPanel {
     init(screen: NSScreen) {
         super.init(
             contentRect: screen.frame,
-            styleMask: [.borderless, .fullSizeContentView],
+            styleMask: [.borderless, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
+        isFloatingPanel = true
+        hidesOnDeactivate = false
+        becomesKeyOnlyIfNeeded = false
         isReleasedWhenClosed = false
         isOpaque = true
         backgroundColor = .black
@@ -147,40 +148,4 @@ final class OverlayWindow: NSWindow {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
-}
-
-/// macOS lets only menu-bar-style (accessory) apps put a window over another
-/// app's full-screen Space. While a full-screen LockWidg window is showing,
-/// a Dock app briefly becomes an accessory app, then returns to the Dock.
-/// The window covers the Dock, so the switch is not visible.
-@MainActor
-enum FullScreenPresence {
-    private static var count = 0
-    private static var restoresDock = false
-
-    /// macOS applies the policy change a moment later, so a window shown at
-    /// once can land on another Space. It is brought forward again shortly
-    /// after, by then on the current Space, even over a full-screen app.
-    static func begin(showing window: NSWindow) {
-        count += 1
-        guard count == 1 else { return }
-        restoresDock = NSApplication.shared.activationPolicy() == .regular
-        guard restoresDock else { return }
-        NSApplication.shared.setActivationPolicy(.accessory)
-        Task { @MainActor [weak window] in
-            try? await Task.sleep(for: .milliseconds(150))
-            guard let window, count > 0, window.isVisible else { return }
-            NSApplication.shared.activate()
-            window.orderOut(nil)
-            window.makeKeyAndOrderFront(nil)
-        }
-    }
-
-    static func end() {
-        guard count > 0 else { return }
-        count -= 1
-        guard count == 0, restoresDock else { return }
-        restoresDock = false
-        NSApplication.shared.setActivationPolicy(.regular)
-    }
 }

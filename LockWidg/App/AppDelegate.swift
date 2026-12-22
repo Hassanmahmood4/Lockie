@@ -51,14 +51,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registerShortcut()
         watchSettings()
 
-        overlay.onWillShow = { [weak self] in
-            self?.settingsWindow.tuckAway()
-        }
         overlay.onVisibilityChange = { [weak self] shown in
             guard let self else { return }
             // Idle start only waits while the view is closed.
             if shown { idleMonitor.stop() } else { idleMonitor.start(minutes: settings.idleStartMinutes) }
-            if !shown { settingsWindow.bringBack() }
         }
         idleMonitor.start(minutes: settings.idleStartMinutes)
 
@@ -94,6 +90,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--show-editor") {
             editOnScreen(.compact)
         }
+        if CommandLine.arguments.contains("--show-editor-full") {
+            editOnScreen(.full)
+        }
         #endif
     }
 
@@ -103,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// also open and pull macOS back to the desktop Space.
     private static var opensDebugView: Bool {
         #if DEBUG
-        let flags = ["--show-overlay", "--show-settings", "--show-editor"]
+        let flags = ["--show-overlay", "--show-settings", "--show-editor", "--show-editor-full"]
         return CommandLine.arguments.contains { flags.contains($0) }
         #else
         return false
