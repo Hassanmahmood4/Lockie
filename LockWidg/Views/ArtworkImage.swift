@@ -47,7 +47,7 @@ struct ArtworkCorners: Shape {
 /// The artwork filling the screen, softly blurred, with richer colour and a
 /// gentle vignette: lighter around the big artwork, darker towards the edges.
 ///
-/// Made once per song from a 320 pixel copy and scaled up, so it stays smooth
+/// Made once per song from a 640 pixel copy and scaled up, so it stays smooth
 /// and costs nothing per frame.
 struct ArtworkBackground: View {
     let image: NSImage?
@@ -163,8 +163,9 @@ enum BlurredArtwork {
         case glow
         case background
 
-        var side: CGFloat { self == .glow ? 160 : 320 }
-        /// Blur in pixels of the copy: about 60 points on a full screen.
+        var side: CGFloat { self == .glow ? 160 : 640 }
+        /// Blur in pixels of the copy. The background's is about half the
+        /// glow's strength on screen, so the artwork's shapes still show.
         var radius: Double { self == .glow ? 6 : 12 }
     }
 
