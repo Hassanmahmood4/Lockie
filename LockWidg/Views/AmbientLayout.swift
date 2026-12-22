@@ -13,7 +13,8 @@ struct AmbientLayout: Equatable, Sendable {
     // Compact player
     static let compactPanelSize = CGSize(width: 380, height: 180)
     static let compactPanelRadius: CGFloat = 34
-    static let compactPanelTop: CGFloat = 460
+    /// Just above the system's lock screen message, which sits near 741.
+    static let compactPanelTop: CGFloat = 536
     /// Stays above the password field.
     static let compactPanelMaxTop: CGFloat = 572
     static let thumbnailSide: CGFloat = 70

@@ -93,7 +93,7 @@ It must look like an app Apple would ship with macOS 26.
 
 ### Compact player
 
-- Glass panel of 380 x 180, corner radius 34, centred horizontally, top edge at 460. (Reduced from 440 x 210 at the user's request.)
+- Glass panel of 380 x 180, corner radius 34, centred horizontally, top edge at 536. (Reduced from 440 x 210, and moved down from 460, at the user's request.) Its bottom edge (716) sits just above the system lock screen message, whose text starts near 741; the user's photo on 2026-12-22 placed the message there, with the profile picture from about 780.
 - Artwork thumbnail of 70 at the top left, with title, artist and a small waveform symbol beside it.
 - Below: elapsed time, progress bar and remaining time. Then previous, play/pause and next.
 - Dragging the progress bar seeks.
