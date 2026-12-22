@@ -233,7 +233,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 ## Build order
 
-- [ ] **1. Lock screen test.** Build `Spikes/LockScreenTest` as a separate small app. I will test each question on my Mac:
+- [x] **1. Lock screen test.** Build `Spikes/LockScreenTest` as a separate small app. I will test each question on my Mac:
   1. Does a window appear on the lock screen?
   2. Does a button there receive clicks?
   3. Can it pause Spotify while the Mac is locked?
@@ -260,13 +260,14 @@ Tested on 2026-12-22, macOS 27.2.1, built-in display 1728 x 1117, SkyLightWindow
 1. Window on the lock screen: yes. It appears as soon as `com.apple.screenIsLocked` arrives.
 2. Button clicks: yes.
 3. Pause Spotify while locked: yes. Apple Events work, about one second per command. Grant the permission while unlocked first.
-4. Liquid Glass picks up the wallpaper: yes. Regular glass looked a little too blurred; `.clear` glass is being compared.
-5. Full-screen image with the password field visible and usable: not tested yet.
+4. Liquid Glass picks up the wallpaper: yes. Regular glass looked a little too blurred to the user; prefer less blur (`.clear` glass, or low frost) where it fits. `.clear` not yet compared on the lock screen.
+5. Full-screen image with the password field visible and usable: yes, reported passed with the box cut-out (460 x 200 at top 680, scaled). Clicks and Spotify also worked with the image showing.
 6. Window gone after unlock: yes.
 
 Other notes:
 - The `delegateView` window was not key on the lock screen (`isKeyWindow` false), even though it calls `makeKeyAndOrderFront`.
-- Password typing with each window mode: not confirmed yet. Keyless mode not tested yet.
+- Unlocking worked with the library window on screen. Keyless mode was not needed and not tested.
+- Ad-hoc rebuilds did not lose the Spotify permission during testing.
 
 ## Not in version 1
 
