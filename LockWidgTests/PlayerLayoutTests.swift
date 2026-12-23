@@ -61,9 +61,9 @@ struct PlayerTimeTests {
 
 @MainActor
 struct AmbientStateTests {
-    private func makeState(grace: Duration = .seconds(120)) -> AmbientState {
+    private func makeState() -> AmbientState {
         let defaults = UserDefaults(suiteName: "AmbientStateTests-\(UUID().uuidString)")!
-        return AmbientState(settings: AppSettings(defaults: defaults), pauseGrace: grace)
+        return AmbientState(settings: AppSettings(defaults: defaults))
     }
 
     private func playback(_ state: SpotifyPlayerState, track: Bool = true) -> SpotifyPlayback {
@@ -80,25 +80,12 @@ struct AmbientStateTests {
         #expect(state.mode(for: playback(.playing), authorization: .granted) == .player(dimmed: false))
     }
 
-    @Test func shortPauseDims() {
+    @Test func pausedSongStaysDimmed() {
         let state = makeState()
-        state.playbackStateChanged(.paused)
-        #expect(state.mode(for: playback(.paused), authorization: .granted) == .player(dimmed: true))
-    }
-
-    @Test func longPauseShowsClock() async throws {
-        let state = makeState(grace: .milliseconds(50))
-        state.playbackStateChanged(.paused)
-        try await Task.sleep(for: .milliseconds(3000))
-        #expect(state.mode(for: playback(.paused), authorization: .granted) == .clock)
-    }
-
-    @Test func playingAgainCancelsPause() async throws {
-        let state = makeState(grace: .milliseconds(50))
-        state.playbackStateChanged(.paused)
-        state.playbackStateChanged(.playing)
-        try await Task.sleep(for: .milliseconds(3000))
-        #expect(state.mode(for: playback(.playing), authorization: .granted) == .player(dimmed: false))
+        var paused = playback(.paused)
+        #expect(state.mode(for: paused, authorization: .granted) == .player(dimmed: true))
+        paused.positionDate = .now - 6 * 3600
+        #expect(state.mode(for: paused, authorization: .granted) == .player(dimmed: true))
     }
 
     @Test func stoppedOrMissingShowsClock() {

@@ -98,9 +98,6 @@ struct AmbientView: View {
         }
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
-        .onChange(of: spotify.playback.state, initial: true) { _, newState in
-            state.playbackStateChanged(newState)
-        }
     }
 
     // MARK: Background

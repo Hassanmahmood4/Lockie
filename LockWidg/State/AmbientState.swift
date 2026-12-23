@@ -7,51 +7,28 @@ enum AmbientMode: Equatable, Sendable {
 }
 
 /// Shared by every view that shows AmbientView: which player layout is open,
-/// and whether a pause has lasted long enough to switch to the clock.
+/// and whether the player or only the clock shows.
 @MainActor
 @Observable
 final class AmbientState {
-    nonisolated static let pauseGrace: Duration = .seconds(120)
-
     var playerLayout: PlayerLayout {
         didSet { settings.lastPlayerLayout = playerLayout }
     }
 
-    private(set) var pauseExpired = false
-
     @ObservationIgnored private let settings: AppSettings
-    @ObservationIgnored private var lastState: SpotifyPlayerState?
-    @ObservationIgnored private var pauseTask: Task<Void, Never>?
-    @ObservationIgnored private let pauseGrace: Duration
 
-    init(settings: AppSettings, pauseGrace: Duration = AmbientState.pauseGrace) {
+    init(settings: AppSettings) {
         self.settings = settings
-        self.pauseGrace = pauseGrace
         playerLayout = settings.lastPlayerLayout
     }
 
-    /// Call whenever Spotify's state may have changed. Repeated calls with the
-    /// same state are ignored, so reopening a view does not restart the pause.
-    func playbackStateChanged(_ state: SpotifyPlayerState) {
-        guard state != lastState else { return }
-        lastState = state
-        pauseTask?.cancel()
-        pauseTask = nil
-        pauseExpired = false
-
-        guard state == .paused else { return }
-        pauseTask = Task { [weak self, pauseGrace] in
-            try? await Task.sleep(for: pauseGrace, tolerance: .seconds(2))
-            guard !Task.isCancelled else { return }
-            self?.pauseExpired = true
-        }
-    }
-
+    /// A paused song stays for as long as Spotify has it, as in macOS's own
+    /// player.
     func mode(for playback: SpotifyPlayback, authorization: SpotifyAuthorization) -> AmbientMode {
         guard authorization == .granted, playback.track != nil else { return .clock }
         switch playback.state {
         case .playing: return .player(dimmed: false)
-        case .paused: return pauseExpired ? .clock : .player(dimmed: true)
+        case .paused: return .player(dimmed: true)
         case .stopped, .notRunning: return .clock
         }
     }

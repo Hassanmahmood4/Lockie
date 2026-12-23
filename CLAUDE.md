@@ -72,8 +72,8 @@ Spikes/LockScreenTest/   separate throwaway target for step 1
 | Situation | What shows |
 | --- | --- |
 | Spotify is playing | Compact player, or the full artwork view if that was open last |
-| Paused for under 2 minutes | The same player view, dimmed |
-| Paused longer, stopped or not running | Clock only, with date, weather and battery |
+| Paused, however long | The same player view, dimmed (user's choice, 2026-12-24; it was 2 minutes) |
+| Stopped, no song, or Spotify not running | Clock only, with date, weather and battery |
 | Weather unavailable | Weather is hidden, with no error on screen |
 | No Spotify permission | Clock only, with a prompt in Settings |
 
