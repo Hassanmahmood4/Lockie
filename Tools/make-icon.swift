@@ -4,6 +4,8 @@
 //   swift Tools/make-icon.swift
 // It writes every size macOS needs into
 //   LockWidg/Assets.xcassets/AppIcon.appiconset/
+// and the same icon for the menu bar into
+//   LockWidg/Assets.xcassets/MenuBarIcon.imageset/
 
 import AppKit
 import CoreGraphics
@@ -107,7 +109,8 @@ func drawIcon(_ ctx: CGContext) {
     ctx.restoreGState()
 }
 
-func render(pixels: Int) -> Data {
+/// `area` is the part of the 1024-point canvas that fills the image.
+func render(pixels: Int, area: CGRect = CGRect(x: 0, y: 0, width: canvas, height: canvas)) -> Data {
     let ctx = CGContext(
         data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -115,7 +118,8 @@ func render(pixels: Int) -> Data {
     )!
     ctx.interpolationQuality = .high
     ctx.setShouldAntialias(true)
-    ctx.scaleBy(x: CGFloat(pixels) / canvas, y: CGFloat(pixels) / canvas)
+    ctx.scaleBy(x: CGFloat(pixels) / area.width, y: CGFloat(pixels) / area.height)
+    ctx.translateBy(x: -area.minX, y: -area.minY)
     drawIcon(ctx)
     let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
     return rep.representation(using: .png, properties: [:])!
@@ -139,5 +143,25 @@ try JSONSerialization.data(withJSONObject: contents, options: [.prettyPrinted, .
 let catalog: [String: Any] = ["info": ["author": "xcode", "version": 1]]
 try JSONSerialization.data(withJSONObject: catalog, options: [.prettyPrinted])
     .write(to: output.deletingLastPathComponent().appendingPathComponent("Contents.json"))
+
+// The menu bar icon: 18 points, with half a point of margin instead of the
+// Dock icon's wide one. It keeps its colours, so it is not a template image.
+let menuBar = output.deletingLastPathComponent().appendingPathComponent("MenuBarIcon.imageset", isDirectory: true)
+try FileManager.default.createDirectory(at: menuBar, withIntermediateDirectories: true)
+let menuBarMargin = shapeRect.width / 17 * 0.5
+var menuBarImages: [[String: String]] = []
+for scale in [1, 2] {
+    let name = "menubar\(scale == 2 ? "@2x" : "").png"
+    try render(pixels: 18 * scale, area: shapeRect.insetBy(dx: -menuBarMargin, dy: -menuBarMargin))
+        .write(to: menuBar.appendingPathComponent(name))
+    menuBarImages.append(["filename": name, "idiom": "mac", "scale": "\(scale)x"])
+}
+let menuBarContents: [String: Any] = [
+    "images": menuBarImages,
+    "info": ["author": "xcode", "version": 1],
+    "properties": ["template-rendering-intent": "original"],
+]
+try JSONSerialization.data(withJSONObject: menuBarContents, options: [.prettyPrinted, .sortedKeys])
+    .write(to: menuBar.appendingPathComponent("Contents.json"))
 
 print("Wrote \(images.count) icon sizes to \(output.path)")

@@ -87,7 +87,7 @@ Spikes/LockScreenTest/   separate throwaway target for step 1
 It must look like an app Apple would ship with macOS 26.
 
 - Use the system's own Liquid Glass and standard controls. Never imitate glass with blurs, gradients or images.
-- Use the system font and SF Symbols only.
+- Use the system font and SF Symbols only. Exception: the menu bar icon is a small colour copy of the Dock icon (user's choice, 2026-12-23), drawn by `Tools/make-icon.swift`.
 - The numbers below are for a 1440 x 900 screen. Scale them by `min(width / 1440, height / 900)`.
 - If a `design/` folder exists, it holds exported mockup screens. Check them before building any view.
 
