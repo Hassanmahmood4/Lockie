@@ -53,7 +53,7 @@ struct CompactPlayer: View {
                 .modifier(PausedContent())
             }
 
-            PlayerControls(spotify: spotify, scale: scale, symbolSize: 17, spacing: 2 * scale, tint: tint)
+            PlayerControls(spotify: spotify, scale: scale, symbolSize: 17, tint: tint)
                 .padding(.top, 6 * scale)
                 .modifier(PanelContentFade())
         }

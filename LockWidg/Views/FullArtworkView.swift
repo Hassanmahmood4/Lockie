@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The large artwork. Its bottom edge stays at 600.
+/// The large artwork. Its bottom edge stays at 528.
 struct LargeArtwork: View {
     let spotify: any SpotifyServicing
     let scale: CGFloat

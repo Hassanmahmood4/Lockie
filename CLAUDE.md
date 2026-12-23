@@ -93,20 +93,20 @@ It must look like an app Apple would ship with macOS 26.
 
 ### Compact player
 
-- Glass panel of 340 x 160, corner radius 30, centred horizontally, top edge at 556. (Reduced from 440 x 210, and moved down from 460, at the user's request.) Clear glass with a black tint of 0.2, shared with the full view's controls. Its bottom edge (716) sits just above the system lock screen message, whose text starts near 741; the user's photo on 2026-12-22 placed the message there, with the profile picture from about 780.
+- Glass panel of 340 x 182, corner radius 30, centred horizontally, top edge at 534. (Reduced from 440 x 210, and moved down from 460, at the user's request.) Clear glass with a black tint of 0.2, shared with the full view's controls. Its bottom edge (716) sits just above the system lock screen message, whose text starts near 741; the user's photo on 2026-12-22 placed the message there, with the profile picture from about 780.
 - Artwork thumbnail of 62 at the top left, with title, artist and a small waveform beside it. The waveform is a still `waveform` symbol in the artwork's colour (the user's choice, 2026-12-23: animated versions looked unnatural or cost too much CPU).
 - Below: elapsed time, progress bar and remaining time. Then previous, play/pause and next, centred, with a loop button at the right (Spotify's `repeating`, on or off).
 - The progress bar's played part, the waveform and the loop button (when on) take the cover's dominant colour (`ArtworkTint.accent`: colourful pixels grouped by hue, the largest group averaged, so the colour is really on the cover; `PlayerTint` keeps its hue and saturation and only lifts dark colours to 0.85 brightness; covers with under about 3% colourful pixels give white). The colour crossfades on track change.
-- A speaker button at the left of the controls, opposite the loop button, swaps the progress bar for a volume bar in both players. It goes back 4 seconds after the last change. It sets Spotify's own volume (`sound volume`, 0 to 100), not the Mac's.
+- A volume bar is always shown under the buttons in both players (user's choice, 2026-12-23), in plain white, not the artwork's colour. It sets Spotify's own volume (`sound volume`, 0 to 100), not the Mac's.
 - Dragging the progress bar seeks. No handle (the user rejected a white dot). The area to grab is larger than the bar. It is an AppKit view that accepts the first mouse press: a SwiftUI gesture loses it in a window without focus, so dragging never worked on the lock screen.
-- When the clock is tall, the panel moves down. Its top edge never goes below 572, so it stays above the password field.
+- When the clock is tall, the panel moves down. Its top edge never goes below 550, so it stays above the password field.
 
 ### Full artwork view
 
 - Clicking the thumbnail grows it into a large centred square. Clicking the large artwork reverses it.
-- The artwork's bottom edge stays at 550. It is about 380 square, and shrinks as the clock grows. It is never smaller than 200.
+- The artwork's bottom edge stays at 528. It is about 380 square, and shrinks as the clock grows. It is never smaller than 200.
 - Background: the same artwork, filling the screen, softly blurred with richer colour and a vignette (lighter around the big artwork), plus a soft glow of the artwork behind it.
-- Controls: glass panel of 340 x 142, corner radius 34, top edge at 574 (bottom 716, just above the system lock screen message), with no thumbnail. Moved up from 624 at the user's request: it covered the password area on the lock screen.
+- Controls: glass panel of 340 x 164, corner radius 34, top edge at 552 (bottom 716, just above the system lock screen message), with no thumbnail. Moved up from 624 at the user's request: it covered the password area on the lock screen.
 - As in the compact player: a still waveform at the right of the centred title, a loop button at the right of the controls, and the progress bar, waveform and loop button (when on) in the artwork's colour (`PlayerTint`).
 - Weather and battery sit beside the date, on one line.
 - Transition: about 0.55 seconds, one continuous movement of the same artwork using `matchedGeometryEffect`. With Reduce Motion on, crossfade instead.

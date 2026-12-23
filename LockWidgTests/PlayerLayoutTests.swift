@@ -9,16 +9,23 @@ struct AmbientLayoutTests {
         #expect(abs(AmbientLayout(size: CGSize(width: 2880, height: 1200)).scale - 4.0 / 3.0) < 1e-9)
     }
 
-    @Test func compactPanelStaysAt556ForShortClocks() {
-        #expect(AmbientLayout.compactPanelTop(clockBottom: 200) == 556)
+    @Test func compactPanelStaysAt534ForShortClocks() {
+        #expect(AmbientLayout.compactPanelTop(clockBottom: 200) == 534)
     }
 
     @Test func compactPanelMovesDownForTallClocks() {
-        #expect(AmbientLayout.compactPanelTop(clockBottom: 535) == 563)
+        #expect(AmbientLayout.compactPanelTop(clockBottom: 510) == 538)
     }
 
-    @Test func compactPanelNeverGoesBelow572() {
-        #expect(AmbientLayout.compactPanelTop(clockBottom: 900) == 572)
+    @Test func compactPanelNeverGoesBelow550() {
+        #expect(AmbientLayout.compactPanelTop(clockBottom: 900) == 550)
+    }
+
+    /// The system's lock screen message starts near 741.
+    @Test func panelsEndAboveTheLockScreenMessage() {
+        #expect(AmbientLayout.compactPanelMaxTop + AmbientLayout.compactPanelSize.height <= 736)
+        #expect(AmbientLayout.fullPanelTop + AmbientLayout.fullPanelSize.height == 716)
+        #expect(AmbientLayout.artworkBottom < AmbientLayout.fullPanelTop)
     }
 
     @Test func artworkIs380ForShortClocks() {
@@ -26,7 +33,7 @@ struct AmbientLayoutTests {
     }
 
     @Test func artworkShrinksAsClockGrows() {
-        #expect(AmbientLayout.artworkSide(clockBottom: 250) == 272)
+        #expect(AmbientLayout.artworkSide(clockBottom: 250) == 250)
     }
 
     @Test func artworkNeverBelow200() {

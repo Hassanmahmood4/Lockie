@@ -36,7 +36,7 @@ struct ProgressDragTests {
         let spotify = FakeSpotifyService()
         let window = UnfocusedWindow(contentRect: NSRect(x: -2000, y: -2000, width: 308, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: VolumeRow(spotify: spotify, scale: 1, tint: .white, dragFraction: .constant(nil)).frame(width: 308, height: 40))
+        window.contentView = NSHostingView(rootView: VolumeRow(spotify: spotify, scale: 1).frame(width: 308, height: 40))
         window.orderFrontRegardless()
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(200))
