@@ -3,6 +3,7 @@ import SwiftUI
 /// The glass panel: artwork, title and artist, progress, and controls.
 struct CompactPlayer: View {
     let spotify: any SpotifyServicing
+    let volume: any VolumeServicing
     let scale: CGFloat
     let artworkNamespace: Namespace.ID
     let glassNamespace: Namespace.ID
@@ -53,7 +54,7 @@ struct CompactPlayer: View {
                 .modifier(PausedContent())
             }
 
-            PlayerControls(spotify: spotify, scale: scale, symbolSize: 17, tint: tint)
+            PlayerControls(spotify: spotify, volume: volume, scale: scale, symbolSize: 17, tint: tint)
                 .padding(.top, 6 * scale)
                 .modifier(PanelContentFade())
         }

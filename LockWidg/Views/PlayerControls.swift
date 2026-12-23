@@ -4,6 +4,7 @@ import SwiftUI
 /// The lower part of both players: song position, buttons and volume.
 struct PlayerControls: View {
     let spotify: any SpotifyServicing
+    let volume: any VolumeServicing
     let scale: CGFloat
     let symbolSize: CGFloat
     let tint: Color
@@ -12,27 +13,28 @@ struct PlayerControls: View {
         VStack(spacing: 1 * scale) {
             ProgressRow(spotify: spotify, scale: scale, tint: tint)
             TransportControls(spotify: spotify, scale: scale, symbolSize: symbolSize, tint: tint)
-            VolumeRow(spotify: spotify, scale: scale)
+            VolumeRow(service: volume, scale: scale)
         }
     }
 }
 
-/// Spotify's own volume, lined up with the progress bar. Always white, so it
+/// The Mac's volume, lined up with the progress bar. It moves with the
+/// keyboard's volume keys. Always white, so it
 /// is not mistaken for the song's position.
 struct VolumeRow: View {
-    let spotify: any SpotifyServicing
+    let service: any VolumeServicing
     let scale: CGFloat
 
     @State private var dragFraction: Double?
 
     var body: some View {
-        let volume = spotify.playback.volume
+        let volume = service.volume
 
         HStack(spacing: 10 * scale) {
             Image(systemName: volume == 0 ? "speaker.slash.fill" : "speaker.fill")
                 .frame(width: 44 * scale, alignment: .leading)
             ProgressBar(
-                fraction: Double(volume ?? 0) / 100,
+                fraction: volume ?? 0,
                 scale: scale,
                 tint: .white.opacity(0.9),
                 label: "Volume",
@@ -41,10 +43,10 @@ struct VolumeRow: View {
                     get: { dragFraction },
                     set: { value in
                         dragFraction = value
-                        if let value { set(value) }
+                        if let value { service.setVolume(value) }
                     }
                 ),
-                onSeek: set
+                onSeek: { service.setVolume($0) }
             )
             Image(systemName: "speaker.wave.3.fill")
                 .frame(width: 44 * scale, alignment: .trailing)
@@ -53,10 +55,6 @@ struct VolumeRow: View {
         .foregroundStyle(.secondary)
         .disabled(volume == nil)
         .opacity(volume == nil ? 0.4 : 1)
-    }
-
-    private func set(_ fraction: Double) {
-        spotify.setVolume(Int((fraction * 100).rounded()))
     }
 }
 

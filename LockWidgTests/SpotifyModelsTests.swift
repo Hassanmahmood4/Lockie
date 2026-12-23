@@ -11,17 +11,6 @@ struct SpotifySnapshotTests {
         return list
     }
 
-    @Test func readsVolumeWhenSpotifyReportsOne() {
-        func snapshot(_ volume: Int32) -> SpotifySnapshot {
-            let fields = (1...9).map { _ in NSAppleEventDescriptor(string: "") } + [NSAppleEventDescriptor(int32: volume)]
-            return SpotifySnapshot(descriptor: list(fields))
-        }
-        #expect(snapshot(65).volume == 65)
-        #expect(snapshot(0).volume == 0)
-        #expect(snapshot(-1).volume == nil)
-        #expect(SpotifySnapshot(descriptor: list([])).volume == nil)
-    }
-
     @Test func fullTrack() {
         let snapshot = SpotifySnapshot(descriptor: list([
             NSAppleEventDescriptor(string: "playing"),

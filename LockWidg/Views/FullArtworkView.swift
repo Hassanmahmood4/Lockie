@@ -29,6 +29,7 @@ struct LargeArtwork: View {
 /// The smaller glass panel under the large artwork, with no thumbnail.
 struct FullPlayerControls: View {
     let spotify: any SpotifyServicing
+    let volume: any VolumeServicing
     let scale: CGFloat
     let glassNamespace: Namespace.ID
 
@@ -60,7 +61,7 @@ struct FullPlayerControls: View {
             }
             .modifier(PausedContent())
 
-            PlayerControls(spotify: spotify, scale: scale, symbolSize: 20, tint: tint)
+            PlayerControls(spotify: spotify, volume: volume, scale: scale, symbolSize: 20, tint: tint)
                 .padding(.top, 6 * scale)
         }
         .modifier(PanelContentFade())

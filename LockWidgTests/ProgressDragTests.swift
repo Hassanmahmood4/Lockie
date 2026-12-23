@@ -33,21 +33,21 @@ struct ProgressDragTests {
     }
 
     @Test func draggingTheVolumeBarSetsTheVolume() async throws {
-        let spotify = FakeSpotifyService()
+        let service = FakeVolumeService()
         let window = UnfocusedWindow(contentRect: NSRect(x: -2000, y: -2000, width: 308, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: VolumeRow(spotify: spotify, scale: 1).frame(width: 308, height: 40))
+        window.contentView = NSHostingView(rootView: VolumeRow(service: service, scale: 1).frame(width: 308, height: 40))
         window.orderFrontRegardless()
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(200))
 
         // Follows the mouse before it is let go.
         try send(.leftMouseDown, x: 104, to: window)
-        #expect(spotify.playback.volume == 25)
+        #expect(service.volume == 0.25)
         try send(.leftMouseDragged, x: 154, to: window)
-        #expect(spotify.playback.volume == 50)
+        #expect(service.volume == 0.5)
         try send(.leftMouseUp, x: 20, to: window)
-        #expect(spotify.playback.volume == 0)
+        #expect(service.volume == 0)
     }
 
     /// The whole view, in a window that could take focus but never does, as
@@ -61,7 +61,7 @@ struct ProgressDragTests {
         settings.resetClock(for: layout)
         let services = AmbientServices(
             spotify: spotify, wallpaper: WallpaperService(), battery: FakeBatteryService(),
-            weather: FakeWeatherService(), settings: settings, state: AmbientState(settings: settings)
+            weather: FakeWeatherService(), volume: FakeVolumeService(), settings: settings, state: AmbientState(settings: settings)
         )
         services.state.playerLayout = layout
         let window = UnfocusedWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)

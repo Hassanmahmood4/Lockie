@@ -7,6 +7,7 @@ struct AmbientServices {
     let wallpaper: any WallpaperServicing
     let battery: any BatteryServicing
     let weather: any WeatherServicing
+    let volume: any VolumeServicing
     let settings: AppSettings
     let state: AmbientState
 
@@ -15,6 +16,7 @@ struct AmbientServices {
         battery.beginObserving()
         weather.beginObserving()
         wallpaper.beginObserving()
+        volume.beginObserving()
     }
 
     func endObserving() {
@@ -22,6 +24,7 @@ struct AmbientServices {
         battery.endObserving()
         weather.endObserving()
         wallpaper.endObserving()
+        volume.endObserving()
     }
 }
 
@@ -168,12 +171,13 @@ struct AmbientView: View {
                     .padding(.top, (AmbientLayout.artworkBottom - side) * scale)
                     .transition(reduceMotion ? .opacity : .identity)
 
-                    FullPlayerControls(spotify: spotify, scale: scale, glassNamespace: glassNamespace)
+                    FullPlayerControls(spotify: spotify, volume: services.volume, scale: scale, glassNamespace: glassNamespace)
                         .padding(.top, AmbientLayout.fullPanelTop * scale)
                         .transition(panelTransition)
                 } else {
                     CompactPlayer(
                         spotify: spotify,
+                        volume: services.volume,
                         scale: scale,
                         artworkNamespace: artworkNamespace,
                         glassNamespace: glassNamespace,
@@ -237,6 +241,7 @@ struct WallpaperView: View {
             wallpaper: WallpaperService(),
             battery: FakeBatteryService(),
             weather: FakeWeatherService(),
+            volume: FakeVolumeService(),
             settings: settings,
             state: AmbientState(settings: settings)
         ),

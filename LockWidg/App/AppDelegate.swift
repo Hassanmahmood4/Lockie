@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let spotify = SpotifyService()
     private let wallpaper = WallpaperService()
     private let battery = BatteryService()
+    private let volume = VolumeService()
     private lazy var weather = WeatherService(settings: settings)
     private lazy var ambientState = AmbientState(settings: settings)
     private lazy var services = AmbientServices(
@@ -14,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         wallpaper: wallpaper,
         battery: battery,
         weather: weather,
+        volume: volume,
         settings: settings,
         state: ambientState
     )

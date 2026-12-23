@@ -97,7 +97,7 @@ It must look like an app Apple would ship with macOS 26.
 - Artwork thumbnail of 62 at the top left, with title, artist and a small waveform beside it. The waveform is a still `waveform` symbol in the artwork's colour (the user's choice, 2026-12-23: animated versions looked unnatural or cost too much CPU).
 - Below: elapsed time, progress bar and remaining time. Then previous, play/pause and next, centred, with a loop button at the right (Spotify's `repeating`, on or off).
 - The progress bar's played part, the waveform and the loop button (when on) take the cover's dominant colour (`ArtworkTint.accent`: colourful pixels grouped by hue, the largest group averaged, so the colour is really on the cover; `PlayerTint` keeps its hue and saturation and only lifts dark colours to 0.85 brightness; covers with under about 3% colourful pixels give white). The colour crossfades on track change.
-- A volume bar is always shown under the buttons in both players (user's choice, 2026-12-23), in plain white, not the artwork's colour. It sets Spotify's own volume (`sound volume`, 0 to 100), not the Mac's.
+- A volume bar is always shown under the buttons in both players (user's choice, 2026-12-23), in plain white, not the artwork's colour. It is the Mac's volume (`VolumeService`, Core Audio, no polling), so it moves with the keyboard's volume keys. Spotify's own volume was tried first and rejected, because the keys did not move the bar.
 - Dragging the progress bar seeks. No handle (the user rejected a white dot). The area to grab is larger than the bar. It is an AppKit view that accepts the first mouse press: a SwiftUI gesture loses it in a window without focus, so dragging never worked on the lock screen.
 - When the clock is tall, the panel moves down. Its top edge never goes below 550, so it stays above the password field.
 
@@ -173,7 +173,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 - Control the Spotify desktop app through Apple Events. Do not use the Spotify Web API: it needs Premium and limits new apps to five users.
 - Check that `com.spotify.client` is running with `NSRunningApplication` before every script. A `tell application` block would otherwise launch Spotify.
-- Read `name`, `artist`, `album`, `artwork url` and `duration` of `current track`, plus `player state`, `player position`, `repeating` and `sound volume`. Commands are `playpause`, `next track`, `previous track`, setting `player position`, `repeating` and `sound volume`. Scripts see repeat only as on or off.
+- Read `name`, `artist`, `album`, `artwork url` and `duration` of `current track`, plus `player state`, `player position` and `repeating`. Commands are `playpause`, `next track`, `previous track`, setting `player position` and setting `repeating`. Scripts see repeat only as on or off.
 - `duration` is in milliseconds and `player position` in seconds. Confirmed on Spotify 1.3.12 (182,000 for a 3:02 track).
 - Listen for the distributed notification `com.spotify.client.PlaybackStateChanged` (undocumented). Also resync every 5 seconds while a player view is visible.
 - Move the progress bar locally between syncs.
@@ -211,6 +211,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 ### Other system features
 
 - Battery: IOKit power sources.
+- Volume: Core Audio, the virtual main volume and mute of the default output. Outputs without a volume of their own show a dimmed bar.
 - Open at login: `SMAppService.mainApp`.
 - Idle time: `CGEventSource.secondsSinceLastEventType`.
 - Global shortcut: Carbon `RegisterEventHotKey`, which needs no Accessibility permission.
