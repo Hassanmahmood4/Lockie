@@ -48,9 +48,6 @@ final class WallpaperService: WallpaperServicing {
     @ObservationIgnored private var watcher: WallpaperWatcher?
     @ObservationIgnored private var spaceObserver: NSObjectProtocol?
 
-    /// What macOS reports when it does not know the real picture.
-    nonisolated private static let placeholder = "/System/Library/CoreServices/DefaultDesktop.heic"
-
     func refresh() {
         guard let screen = NSScreen.screens.first else { return }
         let workspace = NSWorkspace.shared
@@ -91,13 +88,10 @@ final class WallpaperService: WallpaperServicing {
     }
 
     nonisolated private static func load(systemURL: URL?, displayID: CGDirectDisplayID?, pixels: Int, unless loaded: String?) async -> LoadResult? {
-        // The system's answer, unless it is the placeholder; then the
-        // wallpaper store's, which knows pictures set by other apps.
-        var url = systemURL
-        if url == nil || url?.path == placeholder, let displayID,
-           let stored = WallpaperStore.imageURL(forDisplay: displayID) {
-            url = stored
-        }
+        // The picture chosen last, from the wallpaper store. The system's
+        // answer is only the fallback: while another app is full screen, it
+        // gives that Space's old picture, not the desktop's.
+        let url = displayID.flatMap(WallpaperStore.imageURL(forDisplay:)) ?? systemURL
         // The store is rewritten on every Space change, so its own date is
         // not part of the key.
         let key = "\(url?.path ?? "")|\(modified(url))|\(pixels)"

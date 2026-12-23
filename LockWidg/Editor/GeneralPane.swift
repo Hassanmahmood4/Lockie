@@ -195,7 +195,7 @@ private struct WallpaperRow: View {
             return "LockWidg follows your Mac's wallpaper."
         }
         return wallpaper.image == nil
-            ? "LockWidg cannot open this picture. It was moved or deleted, or access to its folder is off. Choose the wallpaper again to show it here."
+            ? "The file for this picture was moved or deleted, or access to its folder is off, so LockWidg cannot show it. System Settings still lists deleted pictures. Add one from a file that is still on your Mac."
             : "The original file cannot be opened, so LockWidg is showing its saved copy."
     }
 }
