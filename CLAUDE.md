@@ -203,6 +203,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 - Use `glassEffect(_:in:)` with custom shapes, inside a `GlassEffectContainer` when glass elements are near each other. Use `glassEffectID(_:in:)` to morph between the two player panels.
 - Never put glass on top of glass.
+- macOS draws glass as a flat grey panel in a window without keyboard focus. The lock screen window never has focus, so `LockScreenWindow` overrides the undocumented `_hasActiveAppearance`, which changes only the look (compared side by side on 2026-12-24). Setting `controlActiveState` or overriding `isKeyWindow` does not help. Never give that window focus instead.
 
 ### Weather
 

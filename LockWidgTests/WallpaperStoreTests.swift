@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -164,5 +165,16 @@ struct DisplayHoldsTests {
 
     @Test func lockCallExists() {
         #expect(ScreenLock.isAvailable)
+    }
+}
+
+struct LockScreenWindowTests {
+    @MainActor @Test func glassLooksActiveWithoutFocus() throws {
+        let window = LockScreenWindow(screen: try #require(NSScreen.screens.first))
+        let selector = NSSelectorFromString("_hasActiveAppearance")
+        // Fails when macOS drops the method this relies on.
+        #expect(NSWindow.instancesRespond(to: selector))
+        #expect(window.value(forKey: "_hasActiveAppearance") as? Bool == true)
+        #expect(!window.isKeyWindow)
     }
 }

@@ -51,9 +51,12 @@ final class LockScreenHost {
         guard controller == nil, let screen = NSScreen.screens.first else { return }
         let view = AmbientView(services: services, context: .lockScreen)
             .frame(width: screen.frame.width, height: screen.frame.height)
-        let controller = SkyLightOperator.shared.delegateView(AnyView(view), toScreen: screen)
-        controller.window?.isReleasedWhenClosed = false
-        self.controller = controller
+        let window = LockScreenWindow(screen: screen)
+        window.contentViewController = NSHostingController(rootView: view)
+        window.setFrame(screen.frame, display: true)
+        SkyLightOperator.shared.delegateWindow(window)
+        window.makeKeyAndOrderFront(nil)
+        controller = NSWindowController(window: window)
         services.beginObserving()
         timer.start(timerMode)
         watchPowerSource()
@@ -90,6 +93,32 @@ final class LockScreenHost {
         services.endObserving()
         logger.info("Lock screen view removed")
     }
+}
+
+/// The same window SkyLightWindow makes for a view, but with the glass drawn
+/// in its active look.
+///
+/// macOS draws Liquid Glass as a flat grey panel in windows without keyboard
+/// focus, and this window never gets focus, so that typing reaches the
+/// password field. `_hasActiveAppearance` is undocumented and changes only the
+/// look. If macOS stops asking for it, the glass is flat again.
+final class LockScreenWindow: NSWindow {
+    init(screen: NSScreen) {
+        super.init(contentRect: screen.frame, styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        isMovable = false
+        collectionBehavior = [.fullScreenAuxiliary, .stationary, .canJoinAllSpaces, .ignoresCycle]
+        canBecomeVisibleWithoutLogin = true
+        level = .init(rawValue: Int(Int32.max - 2))
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+
+    @objc(_hasActiveAppearance) func hasActiveAppearance() -> Bool { true }
 }
 
 /// Receives the lock and unlock notifications.
