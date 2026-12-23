@@ -4,7 +4,7 @@
 //   swift Tools/make-icon.swift
 // It writes every size macOS needs into
 //   LockWidg/Assets.xcassets/AppIcon.appiconset/
-// and the same icon for the menu bar into
+// and a one-colour record for the menu bar into
 //   LockWidg/Assets.xcassets/MenuBarIcon.imageset/
 
 import AppKit
@@ -109,8 +109,7 @@ func drawIcon(_ ctx: CGContext) {
     ctx.restoreGState()
 }
 
-/// `area` is the part of the 1024-point canvas that fills the image.
-func render(pixels: Int, area: CGRect = CGRect(x: 0, y: 0, width: canvas, height: canvas)) -> Data {
+func render(pixels: Int, canvas: CGFloat = canvas, draw: (CGContext) -> Void = drawIcon) -> Data {
     let ctx = CGContext(
         data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -118,9 +117,8 @@ func render(pixels: Int, area: CGRect = CGRect(x: 0, y: 0, width: canvas, height
     )!
     ctx.interpolationQuality = .high
     ctx.setShouldAntialias(true)
-    ctx.scaleBy(x: CGFloat(pixels) / area.width, y: CGFloat(pixels) / area.height)
-    ctx.translateBy(x: -area.minX, y: -area.minY)
-    drawIcon(ctx)
+    ctx.scaleBy(x: CGFloat(pixels) / canvas, y: CGFloat(pixels) / canvas)
+    draw(ctx)
     let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
     return rep.representation(using: .png, properties: [:])!
 }
@@ -144,22 +142,44 @@ let catalog: [String: Any] = ["info": ["author": "xcode", "version": 1]]
 try JSONSerialization.data(withJSONObject: catalog, options: [.prettyPrinted])
     .write(to: output.deletingLastPathComponent().appendingPathComponent("Contents.json"))
 
-// The menu bar icon: 18 points, with half a point of margin instead of the
-// Dock icon's wide one. It keeps its colours, so it is not a template image.
+/// The record alone, in an 18-point square. A template image: only its
+/// shape counts, and macOS tints it to suit the menu bar.
+func drawMenuBarIcon(_ ctx: CGContext) {
+    let centre = CGPoint(x: 9, y: 9)
+    func circle(_ radius: CGFloat) -> CGRect {
+        CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2)
+    }
+    ctx.setFillColor(color(0x000000))
+    ctx.fillEllipse(in: circle(8))
+
+    // Cut out the label, leaving the spindle.
+    ctx.setBlendMode(.clear)
+    ctx.fillEllipse(in: circle(3))
+
+    // Two short grooves catch the light, opposite each other.
+    ctx.setLineWidth(1)
+    ctx.setLineCap(.round)
+    for start in [CGFloat.pi * 0.54, CGFloat.pi * 1.54] {
+        ctx.addArc(center: centre, radius: 5.5, startAngle: start, endAngle: start + .pi * 0.42, clockwise: false)
+        ctx.strokePath()
+    }
+    ctx.setBlendMode(.normal)
+    ctx.fillEllipse(in: circle(1))
+}
+
 let menuBar = output.deletingLastPathComponent().appendingPathComponent("MenuBarIcon.imageset", isDirectory: true)
 try FileManager.default.createDirectory(at: menuBar, withIntermediateDirectories: true)
-let menuBarMargin = shapeRect.width / 17 * 0.5
 var menuBarImages: [[String: String]] = []
 for scale in [1, 2] {
     let name = "menubar\(scale == 2 ? "@2x" : "").png"
-    try render(pixels: 18 * scale, area: shapeRect.insetBy(dx: -menuBarMargin, dy: -menuBarMargin))
+    try render(pixels: 18 * scale, canvas: 18, draw: drawMenuBarIcon)
         .write(to: menuBar.appendingPathComponent(name))
     menuBarImages.append(["filename": name, "idiom": "mac", "scale": "\(scale)x"])
 }
 let menuBarContents: [String: Any] = [
     "images": menuBarImages,
     "info": ["author": "xcode", "version": 1],
-    "properties": ["template-rendering-intent": "original"],
+    "properties": ["template-rendering-intent": "template"],
 ]
 try JSONSerialization.data(withJSONObject: menuBarContents, options: [.prettyPrinted, .sortedKeys])
     .write(to: menuBar.appendingPathComponent("Contents.json"))
