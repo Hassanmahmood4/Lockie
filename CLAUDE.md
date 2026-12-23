@@ -151,7 +151,7 @@ The order from the top is date, time, then weather and battery. Weather shows a 
 ### Settings window
 
 - `NavigationSplitView` with Small Player, Big View and General in the sidebar.
-- Small Player and Big View show a live preview, a row of clock styles, size, material (Glass or Solid), colour, and switches for weather and battery. They also have Reset and "Edit on Screen" buttons.
+- Small Player and Big View show a live preview, a row of clock styles, size, material (Glass or Solid), frost (only with Glass, and not for Dial), colour, and switches for weather and battery. They also have Reset and "Edit on Screen" buttons.
 - General: show on the lock screen, display times on battery and on the power adapter, macOS screen saver time, current wallpaper, links to the macOS Lock Screen and Wallpaper settings, open at login, idle start time, shortcut, city, temperature unit, and the Open-Meteo credit.
 - Follow the system light or dark appearance.
 
@@ -162,7 +162,7 @@ The order from the top is date, time, then weather and battery. Weather shows a 
 - The clock stays centred, so a sideways drag of 1 point changes its width by 2.
 - Arrow keys also resize the clock when the handle is focused.
 - Top: close button, Small Player / Big View switch, and Reset.
-- Bottom glass bar: style menu, Size, Height, Thickness, Frost, colours, and weather and battery buttons. Height and Thickness are disabled unless the style is Stretch. Frost is disabled for Dial.
+- Bottom glass bar: style menu, Size, Height, Thickness, material (Glass or Solid), Frost, colours, and weather and battery buttons. Height and Thickness are disabled unless the style is Stretch. Frost is disabled for Dial.
 - It edits the same settings as the Settings window, and changes appear in both straight away.
 
 ## Technical notes

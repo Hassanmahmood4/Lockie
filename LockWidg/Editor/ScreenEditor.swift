@@ -237,6 +237,14 @@ struct ScreenEditorView: View {
                 .disabled(!clock.style.usesHeightAndThickness)
             BarSlider(title: "Thickness", value: binding(\.thickness), range: ClockSettings.thicknessRange)
                 .disabled(!clock.style.usesHeightAndThickness)
+            Picker("Material", selection: binding(\.material)) {
+                ForEach(ClockMaterial.allCases) { material in
+                    Text(material.title).tag(material)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
             BarSlider(title: "Frost", value: binding(\.frost), range: ClockSettings.frostRange)
                 .disabled(!clock.style.usesFrost || clock.material == .solid)
 

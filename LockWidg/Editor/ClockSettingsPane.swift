@@ -54,6 +54,19 @@ struct ClockSettingsPane: View {
                 }
                 .pickerStyle(.segmented)
 
+                if clock.material == .glass, clock.style.usesFrost {
+                    LabeledContent("Frost") {
+                        Slider(value: binding(\.frost), in: ClockSettings.frostRange) {
+                            Text("Frost")
+                        } minimumValueLabel: {
+                            Text("Clear").foregroundStyle(.secondary)
+                        } maximumValueLabel: {
+                            Text("Solid colour").foregroundStyle(.secondary)
+                        }
+                        .labelsHidden()
+                    }
+                }
+
                 LabeledContent("Colour") {
                     HStack(spacing: 14) {
                         ColorSwatches(selection: binding(\.color), layout: layout, wallpaperTint: services.wallpaper.tint ?? .white)
