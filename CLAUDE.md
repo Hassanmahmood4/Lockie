@@ -151,7 +151,7 @@ The order from the top is date, time, then weather and battery. Weather shows a 
 
 - `NavigationSplitView` with Small Player, Big View and General in the sidebar.
 - Small Player and Big View show a live preview, a row of clock styles, size, material (Glass or Solid), colour, and switches for weather and battery. They also have Reset and "Edit on Screen" buttons.
-- General: show on the lock screen, open at login, idle start time, shortcut, city, temperature unit, and the Open-Meteo credit.
+- General: show on the lock screen, how long the lock screen stays on, macOS screen saver time, current wallpaper, links to the macOS Lock Screen and Wallpaper settings, open at login, idle start time, shortcut, city, temperature unit, and the Open-Meteo credit.
 - Follow the system light or dark appearance.
 
 ### On-screen editor
@@ -192,6 +192,8 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Big View background (user's choice, 2026-12-23): the artwork blurred across the whole screen, on the lock screen too (it hides the login items; typing and Touch ID still work), made once per song from a 640 px copy (sigma 12, about half the earlier blur, at the user's request), scaled 1.15, saturation 1.35, with a radial vignette (0.18 black at the big artwork, 0.55 at the edges). A soft glow of the artwork (2.4 x its side) sits behind the big artwork. Rejected: a flat 160 px blur with an even dim (muddy), wallpaper with glow only, a box cut-out, a bottom fade and an oval.
 - macOS shows its own large clock here. Setup must ask the user to turn it off. On macOS 27.2 "Show large clock" is not on the Lock Screen page; searching System Settings for "large clock" finds it.
 - Remove all lock screen windows as soon as the Mac unlocks.
+- "Keep the lock screen on" (`LockScreenTimer`, off by default) holds the display awake for the chosen time without input, on battery too, then runs `pmset displaysleepnow`, which needs no administrator rights. Changing the display-off times of macOS does need them, so Settings links to the macOS page instead.
+- The macOS screen saver time is `idleTime` in the current-host `com.apple.screensaver` preferences (undocumented). `ScreenSaverSettings` is the only file that touches it.
 
 ### Liquid Glass
 
@@ -217,7 +219,8 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 - Places the wallpaper's subject in front of the clock.
 - Find the wallpaper with `NSWorkspace.desktopImageURL(for:)`, and cut out the subject with Vision's `VNGenerateForegroundInstanceMaskRequest`.
-- `desktopImageURL(for:)` can report the placeholder `/System/Library/CoreServices/DefaultDesktop.heic` when another app (such as Ambient) or System Settings set the picture (seen on macOS 27.2). `WallpaperStore` then reads the undocumented store `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` and takes the most recently set picture for the main display (`LastSet`; `LastUse` is unreliable). Live and video wallpapers have no file, so the fallback colour shows. `WallpaperService` watches that folder (no polling) while a view is visible, so the picture follows changes.
+- `desktopImageURL(for:)` can report the placeholder `/System/Library/CoreServices/DefaultDesktop.heic` when another app (such as Ambient) or System Settings set the picture (seen on macOS 27.2). `WallpaperStore` then reads the undocumented store `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` and takes the most recently set picture for the main display (`LastSet`; `LastUse` is unreliable). Apple's aerials show a still from their downloaded video, or a small thumbnail. Other apps' live wallpapers have no file, so the system's answer shows, never an older picture. `WallpaperService` watches that folder (no polling) for as long as the app runs, so the picture follows changes.
+- macOS keeps showing a wallpaper after its file is moved or deleted, from a private copy apps cannot read (seen 2026-12-23). `WallpaperCopies` keeps screen-size copies of the last 4 pictures in Caches for this. With no copy, the fallback colour shows and Settings > General explains why.
 - Layer order: wallpaper, clock, cut-out subject. Match the wallpaper's scaling and cropping exactly, or a double edge will show.
 - Run it once per wallpaper and display size, off the main thread, and cache the result.
 - Compact view and still images only. Disable the button when no subject is found.

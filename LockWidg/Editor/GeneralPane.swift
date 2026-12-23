@@ -11,16 +11,43 @@ struct GeneralPane: View {
         Form {
             Section("Lock Screen") {
                 Toggle("Show on the lock screen", isOn: $settings.showOnLockScreen)
+                Picker("Keep the lock screen on", selection: $settings.lockScreenMinutes) {
+                    ForEach(AppSettings.lockScreenChoices, id: \.self) { minutes in
+                        Text(Self.lockScreenTitle(minutes)).tag(minutes)
+                    }
+                }
+                .disabled(!settings.showOnLockScreen)
+                Text("The display turns off after this long without input. Longer times use more battery.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("macOS shows its own large clock on the lock screen. Turn it off so the two clocks do not overlap: in System Settings, search for \"large clock\" and set Show large clock to Never.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Button("Open System Settings") {
-                        if let url = URL(string: "x-apple.systempreferences:") {
-                            NSWorkspace.shared.open(url)
-                        }
+                        SystemSettingsPage.main.open()
                     }
                 }
+            }
+
+            Section("Screen Saver and Display") {
+                Picker("Show LockWidg full screen", selection: $settings.idleStartMinutes) {
+                    ForEach(AppSettings.idleChoices, id: \.self) { minutes in
+                        Text(Self.idleTitle(minutes)).tag(minutes)
+                    }
+                }
+                ScreenSaverPicker()
+                HStack {
+                    Text("When the display turns off on the unlocked Mac, and when a password is needed, are set in macOS.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Open Lock Screen Settings") { SystemSettingsPage.lockScreen.open() }
+                }
+            }
+
+            Section("Wallpaper") {
+                WallpaperRow(wallpaper: services.wallpaper)
             }
 
             Section {
@@ -50,11 +77,6 @@ struct GeneralPane: View {
 
             Section("Start") {
                 LoginItemToggle()
-                Picker("Open after idle", selection: $settings.idleStartMinutes) {
-                    ForEach(AppSettings.idleChoices, id: \.self) { minutes in
-                        Text(Self.idleTitle(minutes)).tag(minutes)
-                    }
-                }
                 LabeledContent("Shortcut") {
                     ShortcutRecorder(combo: $settings.shortcut)
                 }
@@ -91,8 +113,90 @@ struct GeneralPane: View {
         switch minutes {
         case 0: "Never"
         case 1: "After 1 minute"
+        case 60: "After 1 hour"
         default: "After \(minutes) minutes"
         }
+    }
+
+    static func lockScreenTitle(_ minutes: Int) -> String {
+        switch minutes {
+        case 0: "Same as macOS"
+        case 1: "For 1 minute"
+        case 60: "For 1 hour"
+        default: "For \(minutes) minutes"
+        }
+    }
+}
+
+private enum SystemSettingsPage: String {
+    case main = "x-apple.systempreferences:"
+    case lockScreen = "x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension"
+    case wallpaper = "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension"
+
+    @MainActor func open() {
+        if let url = URL(string: rawValue) { NSWorkspace.shared.open(url) }
+    }
+}
+
+/// Changes the macOS setting itself, so it always matches System Settings.
+private struct ScreenSaverPicker: View {
+    @State private var minutes = ScreenSaverSettings.minutes
+    @State private var failed = false
+
+    private var choices: [Int] {
+        // Keep a time chosen in System Settings that is not in the list.
+        Set(ScreenSaverSettings.choices + [minutes].compactMap { $0 }).sorted()
+    }
+
+    var body: some View {
+        Picker("Start the macOS screen saver", selection: Binding(
+            get: { minutes },
+            set: { newValue in
+                guard let newValue else { return }
+                failed = !ScreenSaverSettings.setMinutes(newValue)
+                minutes = ScreenSaverSettings.minutes
+            }
+        )) {
+            if minutes == nil {
+                Text("macOS default").tag(Int?.none)
+            }
+            ForEach(choices, id: \.self) { choice in
+                Text(GeneralPane.idleTitle(choice)).tag(Int?.some(choice))
+            }
+        }
+        .disabled(ScreenSaverSettings.isManaged)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            minutes = ScreenSaverSettings.minutes
+        }
+        if failed {
+            Text("macOS did not accept this change. Set it in Lock Screen settings instead.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct WallpaperRow: View {
+    let wallpaper: any WallpaperServicing
+
+    var body: some View {
+        LabeledContent("Current picture", value: wallpaper.imageURL?.lastPathComponent ?? "Not available")
+        HStack {
+            Text(message)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button("Open Wallpaper Settings") { SystemSettingsPage.wallpaper.open() }
+        }
+    }
+
+    private var message: String {
+        guard wallpaper.isFileUnavailable else {
+            return "LockWidg follows your Mac's wallpaper."
+        }
+        return wallpaper.image == nil
+            ? "LockWidg cannot open this picture. It was moved or deleted, or access to its folder is off. Choose the wallpaper again to show it here."
+            : "The original file cannot be opened, so LockWidg is showing its saved copy."
     }
 }
 

@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import ImageIO
 import Observation
 import SwiftUI
@@ -19,6 +20,8 @@ protocol WallpaperServicing: AnyObject, Observable {
     var fillColor: NSColor { get }
     /// A soft colour taken from the picture, for the clock.
     var tint: Color? { get }
+    /// True when the picture's file was moved, deleted or cannot be read.
+    var isFileUnavailable: Bool { get }
 
     /// Reloads if the desktop picture changed. Call when a view appears.
     func refresh()
@@ -37,8 +40,10 @@ final class WallpaperService: WallpaperServicing {
     private(set) var scaling = WallpaperScaling.fill
     private(set) var fillColor = NSColor.black
     private(set) var tint: Color?
+    private(set) var isFileUnavailable = false
 
     @ObservationIgnored private var loadedKey: String?
+    @ObservationIgnored private var request = 0
     @ObservationIgnored private var observers = 0
     @ObservationIgnored private var watcher: WallpaperWatcher?
     @ObservationIgnored private var spaceObserver: NSObjectProtocol?
@@ -57,29 +62,71 @@ final class WallpaperService: WallpaperServicing {
         fillColor = options[.fillColor] as? NSColor ?? .black
 
         let pixels = Int(max(screen.frame.width, screen.frame.height) * screen.backingScaleFactor)
-        let key = "\(systemURL?.path ?? "")|\(Self.modified(systemURL))|\(Self.modified(WallpaperStore.indexURL))|\(pixels)"
-        guard key != loadedKey else { return }
-        loadedKey = key
+        let loaded = loadedKey
+        request += 1
+        let current = request
 
         Task {
-            let (url, decoded, rgb) = await Task.detached(priority: .utility) {
-                // The system's answer, unless it is the placeholder; then the
-                // wallpaper store's, which knows pictures set by other apps.
-                var url = systemURL
-                if url == nil || url?.path == Self.placeholder, let displayID,
-                   let stored = WallpaperStore.imageURL(forDisplay: displayID) {
-                    url = stored
-                }
-                let decoded = url.flatMap { Self.decode($0, maxPixels: pixels) }
-                return (url, decoded, decoded.flatMap(ArtworkTint.tint(from:)))
+            let result = await Task.detached(priority: .utility) {
+                await Self.load(systemURL: systemURL, displayID: displayID, pixels: pixels, unless: loaded)
             }.value
-            guard self.loadedKey == key else { return }
-            // Keep showing the last picture if a new one fails to load
-            // half-way through being written.
-            if decoded == nil, url != nil, self.image != nil { return }
-            self.imageURL = url
-            self.image = decoded
-            self.tint = rgb.map(Self.clockTint)
+            // Nil means nothing changed.
+            guard let result, self.request == current else { return }
+            // A picture that did not open is tried again next time.
+            self.loadedKey = result.opened ? result.key : nil
+            self.imageURL = result.url
+            self.image = result.image
+            self.tint = result.rgb.map(Self.clockTint)
+            self.isFileUnavailable = !result.opened && result.url != nil
+        }
+    }
+
+    private struct LoadResult: Sendable {
+        let key: String
+        let url: URL?
+        let image: CGImage?
+        let rgb: ArtworkTint.RGB?
+        /// False when the file is gone or unreadable, even if a copy shows.
+        let opened: Bool
+    }
+
+    nonisolated private static func load(systemURL: URL?, displayID: CGDirectDisplayID?, pixels: Int, unless loaded: String?) async -> LoadResult? {
+        // The system's answer, unless it is the placeholder; then the
+        // wallpaper store's, which knows pictures set by other apps.
+        var url = systemURL
+        if url == nil || url?.path == placeholder, let displayID,
+           let stored = WallpaperStore.imageURL(forDisplay: displayID) {
+            url = stored
+        }
+        // The store is rewritten on every Space change, so its own date is
+        // not part of the key.
+        let key = "\(url?.path ?? "")|\(modified(url))|\(pixels)"
+        guard key != loaded else { return nil }
+
+        let copies = WallpaperCopies()
+        var original: CGImage?
+        if let url {
+            original = url.pathExtension.lowercased() == "mov"
+                ? await firstFrame(of: url, maxPixels: pixels)
+                : decode(url, maxPixels: pixels)
+        }
+        if let url, let original { copies.save(original, for: url) }
+        let image = original ?? url.flatMap { decode(copies.location(for: $0), maxPixels: pixels) }
+        return LoadResult(key: key, url: url, image: image, rgb: image.flatMap(ArtworkTint.tint(from:)), opened: original != nil)
+    }
+
+    /// Follows the wallpaper for as long as the app runs, so a picture is
+    /// copied before its file can be moved or deleted. Costs nothing until
+    /// the wallpaper store changes.
+    func start() {
+        refresh()
+        startWatching()
+    }
+
+    private func startWatching() {
+        guard watcher == nil else { return }
+        watcher = WallpaperWatcher(folder: WallpaperStore.folder) { [weak self] in
+            self?.refresh()
         }
     }
 
@@ -87,9 +134,7 @@ final class WallpaperService: WallpaperServicing {
         observers += 1
         refresh()
         guard observers == 1 else { return }
-        watcher = WallpaperWatcher(folder: WallpaperStore.folder) { [weak self] in
-            self?.refresh()
-        }
+        startWatching()
         spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification,
             object: nil,
@@ -103,14 +148,21 @@ final class WallpaperService: WallpaperServicing {
         guard observers > 0 else { return }
         observers -= 1
         guard observers == 0 else { return }
-        watcher = nil
         if let spaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver) }
         spaceObserver = nil
     }
 
-    private static func modified(_ url: URL?) -> TimeInterval {
+    nonisolated private static func modified(_ url: URL?) -> TimeInterval {
         guard let url, let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return 0 }
         return date.timeIntervalSince1970
+    }
+
+    /// A still from an aerial wallpaper. It never plays, to save energy.
+    nonisolated private static func firstFrame(of url: URL, maxPixels: Int) async -> CGImage? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: maxPixels, height: maxPixels)
+        return try? await generator.image(at: .zero).image
     }
 
     nonisolated private static func decode(_ url: URL, maxPixels: Int) -> CGImage? {
@@ -191,6 +243,10 @@ private final class WallpaperWatcher {
             guard !Task.isCancelled, let self else { return }
             // A replaced file needs a fresh watch.
             self.watchIndex()
+            self.onChange()
+            // Once more, in case macOS or the picture's file was not ready.
+            try? await Task.sleep(for: .seconds(2), tolerance: .seconds(1))
+            guard !Task.isCancelled else { return }
             self.onChange()
         }
     }

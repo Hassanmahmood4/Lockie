@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.screenEditor.hide()
         }
         lockScreen.start()
+        wallpaper.start()
 
         if !settings.hasLaunchedBefore {
             settings.hasLaunchedBefore = true

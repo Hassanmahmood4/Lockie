@@ -42,6 +42,11 @@ final class AppSettings {
         didSet { defaults.set(showOnLockScreen, forKey: Keys.showOnLockScreen) }
     }
 
+    /// Minutes the display stays on at the lock screen. 0 leaves it to macOS.
+    var lockScreenMinutes: Int {
+        didSet { defaults.set(lockScreenMinutes, forKey: Keys.lockScreenMinutes) }
+    }
+
     /// Minutes without input before the view opens. 0 is off.
     var idleStartMinutes: Int {
         didSet { defaults.set(idleStartMinutes, forKey: Keys.idleStartMinutes) }
@@ -68,10 +73,12 @@ final class AppSettings {
     }
 
     static let idleChoices = [0, 1, 2, 5, 10, 15, 30]
+    static let lockScreenChoices = [0, 1, 2, 5, 10, 15, 30, 60]
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         showOnLockScreen = defaults.object(forKey: Keys.showOnLockScreen) as? Bool ?? true
+        lockScreenMinutes = defaults.integer(forKey: Keys.lockScreenMinutes)
         idleStartMinutes = defaults.integer(forKey: Keys.idleStartMinutes)
         shortcut = Self.load(GlobalShortcut.Combo.self, key: Keys.shortcut, defaults: defaults) ?? .standard
         hasLaunchedBefore = defaults.bool(forKey: Keys.hasLaunchedBefore)
@@ -120,6 +127,7 @@ final class AppSettings {
         static let weatherLocation = "weatherLocation"
         static let temperatureUnit = "temperatureUnit"
         static let showOnLockScreen = "showOnLockScreen"
+        static let lockScreenMinutes = "lockScreenMinutes"
         static let idleStartMinutes = "idleStartMinutes"
         static let shortcut = "shortcut"
         static let hasLaunchedBefore = "hasLaunchedBefore"

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import LockWidg
@@ -30,22 +31,63 @@ struct WallpaperStoreTests {
                 "B": ["Displays": ["OTHER": try entry("/other-display.jpg", set: 99)]],
             ],
         ])
-        let url = WallpaperStore.imageURL(index: data, display: display) { _ in true }
+        let url = WallpaperStore.imageURL(index: data, display: display)
         #expect(url?.path == "/space-a-display.jpg")
     }
 
-    @Test func skipsLiveWallpapersAndMissingFiles() throws {
+    @Test func liveWallpaperDoesNotFallBackToAnOlderPicture() throws {
         let data = try index([
-            "SystemDefault": try entry("/exists.jpg", set: 10),
+            "SystemDefault": try entry("/old.jpg", set: 10),
             "Displays": [display: try entry(nil, set: 50, provider: "com.example.LiveWallpaper")],
-            "Spaces": ["A": ["Default": try entry("/deleted.jpg", set: 60)]],
         ])
-        let url = WallpaperStore.imageURL(index: data, display: display) { $0.path == "/exists.jpg" }
-        #expect(url?.path == "/exists.jpg")
+        #expect(WallpaperStore.imageURL(index: data, display: display) == nil)
+    }
+
+    @Test func aerialGivesItsStillPicture() throws {
+        let configuration = try PropertyListSerialization.data(fromPropertyList: ["assetID": "ABC"], format: .binary, options: 0)
+        let choice: [String: Any] = ["Provider": "com.apple.wallpaper.choice.aerials", "Configuration": configuration]
+        let data = try index([
+            "Displays": [display: ["Linked": ["Content": ["Choices": [choice]], "LastSet": Date(timeIntervalSince1970: 5)]]],
+        ])
+        #expect(WallpaperStore.imageURL(index: data, display: display)?.lastPathComponent == "ABC.png")
     }
 
     @Test func unreadableIndexGivesNothing() {
-        #expect(WallpaperStore.imageURL(index: Data("not a plist".utf8), display: display) { _ in true } == nil)
-        #expect(WallpaperStore.imageURL(index: Data(), display: nil) { _ in true } == nil)
+        #expect(WallpaperStore.imageURL(index: Data("not a plist".utf8), display: display) == nil)
+        #expect(WallpaperStore.imageURL(index: Data(), display: nil) == nil)
+    }
+}
+
+struct WallpaperCopiesTests {
+    @Test func keepsOnlyTheNewestCopies() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let context = try #require(CGContext(
+            data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        let image = try #require(context.makeImage())
+        let copies = WallpaperCopies(folder: folder, limit: 2)
+        let pictures = ["/a.jpg", "/b.jpg", "/c.jpg"].map { URL(fileURLWithPath: $0) }
+        for (age, picture) in zip([30.0, 20.0, 0.0], pictures) {
+            copies.save(image, for: picture)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: -age)],
+                ofItemAtPath: copies.location(for: picture).path
+            )
+        }
+        let exists = pictures.map { FileManager.default.fileExists(atPath: copies.location(for: $0).path) }
+        #expect(exists == [false, true, true])
+    }
+}
+
+struct LockScreenTimerTests {
+    @Test func idleTimeBeforeLockingDoesNotCount() {
+        #expect(LockScreenTimer.remaining(limit: 300, sinceStart: 0, idle: 900) == 300)
+        #expect(LockScreenTimer.remaining(limit: 300, sinceStart: 300, idle: 1200) == 0)
+    }
+
+    @Test func inputStartsTheTimeAgain() {
+        #expect(LockScreenTimer.remaining(limit: 300, sinceStart: 290, idle: 10) == 290)
     }
 }

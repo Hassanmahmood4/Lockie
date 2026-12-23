@@ -13,6 +13,7 @@ import SwiftUI
 final class LockScreenHost {
     private let services: AmbientServices
     private var controller: NSWindowController?
+    private let timer = LockScreenTimer()
     private var receiver: LockNotificationReceiver?
     private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "LockScreen")
 
@@ -50,6 +51,7 @@ final class LockScreenHost {
         controller.window?.isReleasedWhenClosed = false
         self.controller = controller
         services.beginObserving()
+        timer.start(minutes: services.settings.lockScreenMinutes)
         logger.info("Lock screen view shown")
     }
 
@@ -57,6 +59,7 @@ final class LockScreenHost {
     func remove() {
         guard let controller else { return }
         self.controller = nil
+        timer.stop()
         controller.window?.orderOut(nil)
         controller.close()
         services.endObserving()
