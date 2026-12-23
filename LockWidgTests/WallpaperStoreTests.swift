@@ -101,6 +101,27 @@ struct LockScreenTimerTests {
     @Test func inputStartsTheTimeAgain() {
         #expect(LockScreenTimer.remaining(limit: 300, sinceStart: 290, idle: 10) == 290)
     }
+
+    private func step(started: TimeInterval?, sinceStart: TimeInterval, idle: TimeInterval) -> LockScreenTimer.Step {
+        LockScreenTimer.step(displayOff: 120, saver: 60, saverStarted: started, sinceStart: sinceStart, idle: idle)
+    }
+
+    @Test func screenSaverComesBeforeTheDisplayTurnsOff() {
+        #expect(step(started: nil, sinceStart: 0, idle: 900) == .wait(60))
+        #expect(step(started: nil, sinceStart: 60, idle: 960) == .startScreenSaver)
+        #expect(step(started: 60, sinceStart: 60, idle: 960) == .wait(120))
+        #expect(step(started: 60, sinceStart: 180, idle: 1080) == .turnDisplayOff)
+    }
+
+    @Test func inputDuringTheScreenSaverStartsAgain() {
+        #expect(step(started: 60, sinceStart: 100, idle: 10) == .wait(50))
+        #expect(step(started: 60, sinceStart: 180, idle: 70) == .startScreenSaver)
+    }
+
+    @Test func withoutAScreenSaverOnlyTheDisplayTurnsOff() {
+        #expect(LockScreenTimer.step(displayOff: 60, saver: nil, saverStarted: nil, sinceStart: 20, idle: 20) == .wait(40))
+        #expect(LockScreenTimer.step(displayOff: 60, saver: nil, saverStarted: nil, sinceStart: 60, idle: 60) == .turnDisplayOff)
+    }
 }
 
 struct DisplaySleepTests {

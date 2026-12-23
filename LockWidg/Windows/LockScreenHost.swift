@@ -15,6 +15,10 @@ final class LockScreenHost {
     private var controller: NSWindowController?
     private let timer = LockScreenTimer()
     private var receiver: LockNotificationReceiver?
+    private var screenSaver: ScreenSaver?
+    /// True from locking until unlocking, also while the screen saver shows.
+    private var isActive = false
+    private var isSaverShowing = false
     private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "LockScreen")
 
     /// Called when the Mac locks, before the window appears.
@@ -34,6 +38,14 @@ final class LockScreenHost {
             locked: { [weak self] in self?.screenLocked() },
             unlocked: { [weak self] in self?.screenUnlocked() }
         )
+        screenSaver = ScreenSaver(
+            started: { [weak self] in self?.saverStarted() },
+            stopped: { [weak self] in self?.saverStopped() }
+        )
+        timer.onScreenSaver = { [weak self] in
+            self?.logger.info("Starting the screen saver")
+            ScreenSaver.start()
+        }
     }
 
     private func screenLocked() {
@@ -48,6 +60,15 @@ final class LockScreenHost {
     }
 
     private func show() {
+        guard !isActive else { return }
+        showWindow()
+        guard controller != nil else { return }
+        isActive = true
+        timer.start(timerMode)
+        watchPowerSource()
+    }
+
+    private func showWindow() {
         guard controller == nil, let screen = NSScreen.screens.first else { return }
         let view = AmbientView(services: services, context: .lockScreen)
             .frame(width: screen.frame.width, height: screen.frame.height)
@@ -55,15 +76,35 @@ final class LockScreenHost {
         controller.window?.isReleasedWhenClosed = false
         self.controller = controller
         services.beginObserving()
-        timer.start(timerMode)
-        watchPowerSource()
         logger.info("Lock screen view shown")
+    }
+
+    /// The view sits above everything on the lock screen, so it has to go for
+    /// the screen saver to be seen. That also stops all its work.
+    private func saverStarted() {
+        guard isActive, !isSaverShowing else { return }
+        isSaverShowing = true
+        closeWindow()
+        logger.info("Screen saver started")
+    }
+
+    private func saverStopped() {
+        guard isActive, isSaverShowing else { return }
+        isSaverShowing = false
+        logger.info("Screen saver stopped")
+        showWindow()
+        timer.restart()
     }
 
     private var timerMode: LockScreenTimer.Mode {
         let settings = services.settings
         if services.battery.isOnBattery {
-            return settings.turnsOffOnBattery ? .turnOff(after: TimeInterval(settings.batteryMinutes * 60)) : .leaveToMacOS
+            guard settings.turnsOffOnBattery else { return .leaveToMacOS }
+            let saver = ScreenSaver.isAvailable ? settings.batterySaverMinutes : 0
+            return .turnOff(
+                after: TimeInterval(settings.batteryMinutes * 60),
+                saverAfter: saver > 0 ? TimeInterval(saver * 60) : nil
+            )
         }
         return settings.staysOnWithAdapter ? .stayOn : .leaveToMacOS
     }
@@ -73,7 +114,7 @@ final class LockScreenHost {
             _ = services.battery.isOnBattery
         } onChange: { [weak self] in
             Task { @MainActor in
-                guard let self, self.controller != nil else { return }
+                guard let self, self.isActive else { return }
                 self.timer.change(to: self.timerMode)
                 self.watchPowerSource()
             }
@@ -82,9 +123,16 @@ final class LockScreenHost {
 
     /// Removes the window as soon as the Mac unlocks.
     func remove() {
+        guard isActive else { return }
+        isActive = false
+        isSaverShowing = false
+        timer.stop()
+        closeWindow()
+    }
+
+    private func closeWindow() {
         guard let controller else { return }
         self.controller = nil
-        timer.stop()
         controller.window?.orderOut(nil)
         controller.close()
         services.endObserving()

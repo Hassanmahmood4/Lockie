@@ -43,13 +43,19 @@ final class AppSettings {
     }
 
     /// On battery, turn the display off after `batteryMinutes` on the lock
-    /// screen. Off leaves it to macOS.
+    /// screen, or of the screen saver if that is used. Off leaves it to macOS.
     var turnsOffOnBattery: Bool {
         didSet { defaults.set(turnsOffOnBattery, forKey: Keys.turnsOffOnBattery) }
     }
 
     var batteryMinutes: Int {
         didSet { defaults.set(batteryMinutes, forKey: Keys.batteryMinutes) }
+    }
+
+    /// On battery, minutes on the lock screen before the macOS screen saver
+    /// starts. 0 goes straight to turning the display off.
+    var batterySaverMinutes: Int {
+        didSet { defaults.set(batterySaverMinutes, forKey: Keys.batterySaverMinutes) }
     }
 
     /// On the power adapter, never turn the display off on the lock screen.
@@ -90,6 +96,7 @@ final class AppSettings {
     static let idleChoices = [0, 1, 2, 5, 10, 15, 30]
     /// The times System Settings offers too, so it can show them.
     static let batteryChoices = [1, 2, 3, 5, 10, 20, 30, 60]
+    static let batterySaverChoices = [0, 1, 2, 3, 5, 10, 20, 30]
     static let lockAfterChoices = [0, 1, 2, 3, 5, 10, 20, 30, 60]
 
     init(defaults: UserDefaults = .standard) {
@@ -99,6 +106,7 @@ final class AppSettings {
         let oldMinutes = defaults.integer(forKey: Keys.lockScreenMinutes)
         turnsOffOnBattery = defaults.object(forKey: Keys.turnsOffOnBattery) as? Bool ?? (oldMinutes > 0)
         batteryMinutes = defaults.object(forKey: Keys.batteryMinutes) as? Int ?? (oldMinutes > 0 ? oldMinutes : 2)
+        batterySaverMinutes = defaults.integer(forKey: Keys.batterySaverMinutes)
         staysOnWithAdapter = defaults.bool(forKey: Keys.staysOnWithAdapter)
         lockAfterMinutes = defaults.integer(forKey: Keys.lockAfterMinutes)
         originalBatteryDisplaySleep = defaults.object(forKey: Keys.originalBatteryDisplaySleep) as? Int
@@ -152,6 +160,7 @@ final class AppSettings {
         static let lockScreenMinutes = "lockScreenMinutes"
         static let turnsOffOnBattery = "turnsOffOnBattery"
         static let batteryMinutes = "batteryMinutes"
+        static let batterySaverMinutes = "batterySaverMinutes"
         static let staysOnWithAdapter = "staysOnWithAdapter"
         static let lockAfterMinutes = "lockAfterMinutes"
         static let originalBatteryDisplaySleep = "originalBatteryDisplaySleep"
