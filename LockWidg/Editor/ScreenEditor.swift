@@ -79,6 +79,8 @@ struct ScreenEditorView: View {
     let close: () -> Void
 
     @State private var layout: PlayerLayout
+    /// The bars step aside, as things can be dragged under them.
+    @State private var isArranging = false
     @State private var dragStart: (settings: ClockSettings, size: CGSize)?
     @FocusState private var handleFocused: Bool
 
@@ -111,7 +113,7 @@ struct ScreenEditorView: View {
                     .allowsHitTesting(false)
 
                 if layout == .full {
-                    BigViewArranger(services: services, size: geometry.size)
+                    BigViewArranger(services: services, size: geometry.size, isDragging: $isArranging)
                 }
 
                 TimelineView(.everyMinute) { context in
@@ -119,14 +121,17 @@ struct ScreenEditorView: View {
                 }
 
                 topBar
+                    .opacity(isArranging ? 0 : 1)
                     .padding(.top, topInset + 16)
                     .padding(.horizontal, 28)
 
                 bottomBar
+                    .opacity(isArranging ? 0 : 1)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 28)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
+            .animation(.easeOut(duration: 0.2), value: isArranging)
         }
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)

@@ -19,7 +19,8 @@ enum BigViewItem: CaseIterable, Sendable {
 }
 
 /// Places the Big View's artwork and player on a grid, so that they never
-/// cover each other, the clock, the screen's edges or the password area.
+/// cover each other, the clock or the screen's edges. They may cover the login
+/// items (the user's choice): typing and Touch ID still reach macOS.
 ///
 /// All rectangles are in design points, with x = 0 in the middle of the screen.
 struct BigViewLayout: Equatable, Sendable {
@@ -28,19 +29,20 @@ struct BigViewLayout: Equatable, Sendable {
     /// Between the artwork and the player.
     static let itemGap: CGFloat = 20
     static let clockGap: CGFloat = 12
-    static let sideMargin: CGFloat = 40
-    /// Just above the system's lock screen message.
-    static let bottomLimit = AmbientLayout.fullPanelTop + AmbientLayout.fullPanelSize.height
+    /// From the sides and the bottom of the screen.
+    static let margin: CGFloat = 40
 
     let bounds: CGRect
     let artworkSide: CGFloat
     /// The date row and the numerals.
     let clock: [CGRect]
 
-    /// - Parameter width: the screen's width in design points.
-    init(width: CGFloat, artworkSide: CGFloat, clock: [CGRect]) {
-        let half = max(width / 2 - Self.sideMargin, AmbientLayout.fullPanelSize.width / 2)
-        bounds = CGRect(x: -half, y: AmbientLayout.clockTop, width: 2 * half, height: Self.bottomLimit - AmbientLayout.clockTop)
+    /// - Parameter screen: the screen's size in design points.
+    init(screen: CGSize, artworkSide: CGFloat, clock: [CGRect]) {
+        let half = max(screen.width / 2 - Self.margin, AmbientLayout.fullPanelSize.width / 2)
+        // Never above the standard place, however short the screen is.
+        let bottom = max(screen.height - Self.margin, AmbientLayout.fullPanelTop + AmbientLayout.fullPanelSize.height)
+        bounds = CGRect(x: -half, y: AmbientLayout.clockTop, width: 2 * half, height: bottom - AmbientLayout.clockTop)
         self.artworkSide = artworkSide
         self.clock = clock
     }
@@ -147,8 +149,9 @@ extension BigViewLayout {
     init(services: AmbientServices, size: CGSize) {
         let settings = services.settings.clock(for: .full)
         let bottom = ClockBlock.bottom(settings: settings, layout: .full, weather: services.weather, battery: services.battery)
+        let scale = max(AmbientLayout(size: size).scale, 0.01)
         self.init(
-            width: size.width / max(AmbientLayout(size: size).scale, 0.01),
+            screen: CGSize(width: size.width / scale, height: size.height / scale),
             artworkSide: AmbientLayout.artworkSide(clockBottom: bottom),
             clock: Self.clockFrames(settings: settings, bottom: bottom, hasBattery: services.battery.hasBattery)
         )

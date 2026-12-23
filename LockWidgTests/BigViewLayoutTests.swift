@@ -5,9 +5,9 @@ import Testing
 
 struct BigViewLayoutTests {
     /// A clock like the standard one: date row, then numerals down to `bottom`.
-    private func layout(clockBottom: CGFloat = 200, numerals: CGFloat = 320, width: CGFloat = 1440) -> BigViewLayout {
+    private func layout(clockBottom: CGFloat = 200, numerals: CGFloat = 320, width: CGFloat = 1440, height: CGFloat = 900) -> BigViewLayout {
         BigViewLayout(
-            width: width,
+            screen: CGSize(width: width, height: height),
             artworkSide: AmbientLayout.artworkSide(clockBottom: clockBottom),
             clock: [
                 CGRect(x: -345, y: 64, width: 690, height: 26),
@@ -20,7 +20,6 @@ struct BigViewLayoutTests {
         #expect(layout.isFree(frames.artwork, avoiding: frames.panel), "artwork \(note)")
         #expect(layout.isFree(frames.panel, avoiding: frames.artwork), "panel \(note)")
         #expect(!frames.artwork.intersects(frames.panel), "overlap \(note)")
-        #expect(max(frames.artwork.maxY, frames.panel.maxY) <= 716.5, "password area \(note)")
     }
 
     @Test func standardPlacesAreUnchanged() {
@@ -55,6 +54,16 @@ struct BigViewLayoutTests {
                 }
             }
         }
+    }
+
+    @Test func canGoDownOverTheLoginItems() {
+        let layout = layout(height: 930)
+        let panel = layout.frames(for: layout.moving(.panel, to: CGPoint(x: 0, y: 2000), in: .standard)).panel
+        #expect(panel.minY > 700)
+        #expect(panel.maxY <= 890.5)
+        // Then the artwork can take the player's old place.
+        let placement = layout.moving(.artwork, to: CGPoint(x: 0, y: 500), in: layout.moving(.panel, to: CGPoint(x: 0, y: 2000), in: .standard))
+        #expect(layout.frames(for: placement).artwork.maxY > 600)
     }
 
     @Test func movingOneLeavesTheOther() {

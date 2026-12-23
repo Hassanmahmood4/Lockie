@@ -6,6 +6,7 @@ import SwiftUI
 struct BigViewArranger: View {
     let services: AmbientServices
     let size: CGSize
+    @Binding var isDragging: Bool
 
     @State private var dragged: (item: BigViewItem, start: CGPoint)?
     @FocusState private var focused: BigViewItem?
@@ -30,6 +31,8 @@ struct BigViewArranger: View {
         }
         .frame(width: size.width, height: size.height)
         .animation(.easeOut(duration: 0.15), value: dragged?.item)
+        .onChange(of: dragged != nil) { _, dragging in isDragging = dragging }
+        .onDisappear { isDragging = false }
     }
 
     private func box(_ item: BigViewItem, frame: CGRect, layout: BigViewLayout, scale: CGFloat, isEmpty: Bool) -> some View {
