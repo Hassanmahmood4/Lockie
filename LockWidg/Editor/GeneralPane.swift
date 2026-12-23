@@ -36,6 +36,18 @@ struct GeneralPane: View {
                 }
             }
 
+            Section {
+                HStack {
+                    Text("Quit only sends LockWidg to the background, so the lock screen view keeps working. Open LockWidg again to come back here.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Quit LockWidg Completely", action: actions.quitCompletely)
+                }
+            } header: {
+                Text("Quit")
+            }
+
             Section("Start") {
                 LoginItemToggle()
                 Picker("Open after idle", selection: $settings.idleStartMinutes) {

@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsActions {
     let requestSpotifyAccess: () -> Void
     let editOnScreen: (PlayerLayout) -> Void
+    let quitCompletely: () -> Void
 }
 
 @MainActor

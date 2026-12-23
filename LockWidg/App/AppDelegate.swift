@@ -22,7 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         services: services,
         actions: SettingsActions(
             requestSpotifyAccess: { [weak self] in self?.requestSpotifyAccess() },
-            editOnScreen: { [weak self] layout in self?.editOnScreen(layout) }
+            editOnScreen: { [weak self] layout in self?.editOnScreen(layout) },
+            quitCompletely: { [weak self] in self?.quitCompletely() }
         )
     )
     private lazy var screenEditor = ScreenEditorController(services: services)
@@ -110,8 +111,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if isInBackground {
+            isInBackground = false
+            applyDockSetting()
+        }
         showSettings()
         return false
+    }
+
+    // MARK: Quitting
+
+    /// True after Quit, while LockWidg keeps running with no windows and
+    /// no Dock icon, so the lock screen view still works.
+    private var isInBackground = false
+    private var quitsForReal = false
+
+    /// Quit (Cmd+Q, or Quit in the Dock) only sends LockWidg to the
+    /// background. It really quits from "Quit LockWidg Completely", on log
+    /// out, restart or shut down, or with Force Quit.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if quitsForReal || Self.systemIsEnding { return .terminateNow }
+        moveToBackground()
+        return .terminateCancel
+    }
+
+    func quitCompletely() {
+        quitsForReal = true
+        NSApplication.shared.terminate(nil)
+    }
+
+    private func moveToBackground() {
+        isInBackground = true
+        screenEditor.hide()
+        overlay.hide()
+        settingsWindow.close()
+        NSApplication.shared.setActivationPolicy(.accessory)
+        appliedShowInDock = false
+        logger.info("Quit: moved to the background")
+    }
+
+    /// Log out, restart and shut down send the quit event with a reason.
+    /// Holding those back would stop the Mac from shutting down.
+    private static var systemIsEnding: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == kAEQuitApplication,
+              let reason = event.attributeDescriptor(forKeyword: kAEQuitReason)
+                ?? event.paramDescriptor(forKeyword: kAEQuitReason)
+        else { return false }
+        return reason.enumCodeValue != 0
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
@@ -129,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appliedShowInDock: Bool?
 
     private func applyDockSetting() {
+        guard !isInBackground else { return }
         let show = settings.showInDock
         guard show != appliedShowInDock else { return }
         let firstTime = appliedShowInDock == nil

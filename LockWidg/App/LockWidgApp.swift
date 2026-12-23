@@ -48,7 +48,7 @@ private struct MenuBarMenu: View {
 
         Divider()
 
-        Button("Quit LockWidg") { NSApplication.shared.terminate(nil) }
+        Button("Quit LockWidg Completely") { appDelegate.quitCompletely() }
             .keyboardShortcut("q")
     }
 }
