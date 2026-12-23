@@ -24,7 +24,8 @@ protocol SpotifyServicing: AnyObject, Observable {
     func playPause() async
     func nextTrack() async
     func previousTrack() async
-    func seek(to seconds: TimeInterval) async
+    /// Moves at once; Spotify follows.
+    func seek(to seconds: TimeInterval)
     func setRepeating(_ on: Bool) async
 }
 
@@ -48,6 +49,7 @@ final class SpotifyService: SpotifyServicing {
     @ObservationIgnored private let artworkCache = ArtworkCache()
     @ObservationIgnored private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "Spotify")
 
+    @ObservationIgnored private var expectedSeek: ExpectedSeek?
     @ObservationIgnored private var observerCount = 0
     @ObservationIgnored private var distributedObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var workspaceObservers: [any NSObjectProtocol] = []
@@ -207,6 +209,15 @@ final class SpotifyService: SpotifyServicing {
                 newPlayback.positionDate = playback.positionDate
             }
         }
+        if let expected = expectedSeek {
+            if expected.isStale(newPlayback, comparedWith: playback) {
+                // Read before Spotify moved: keep where the user dragged to.
+                newPlayback.position = playback.position
+                newPlayback.positionDate = playback.positionDate
+            } else {
+                expectedSeek = nil
+            }
+        }
         if let expected = expectedRepeat {
             if newPlayback.repeating == expected.on || Date.now > expected.until || newPlayback.state == .notRunning {
                 expectedRepeat = nil
@@ -273,7 +284,7 @@ final class SpotifyService: SpotifyServicing {
         await command(Self.timed("tell application id \"com.spotify.client\" to previous track"))
     }
 
-    func seek(to seconds: TimeInterval) async {
+    func seek(to seconds: TimeInterval) {
         guard canControl else { return }
         let target = max(0, min(seconds, playback.track?.duration ?? seconds))
         var updated = playback
@@ -281,7 +292,10 @@ final class SpotifyService: SpotifyServicing {
         updated.positionDate = .now
         playback = updated
         let value = String(format: "%.2f", target)
-        await command(Self.timed("tell application id \"com.spotify.client\" to set player position to \(value)"), cache: false)
+        expectedSeek = ExpectedSeek(trackID: updated.track?.id, until: .now + 2)
+        Task {
+            await command(Self.timed("tell application id \"com.spotify.client\" to set player position to \(value)"), cache: false)
+        }
     }
 
     func setRepeating(_ on: Bool) async {
@@ -368,6 +382,18 @@ final class SpotifyService: SpotifyServicing {
     }
 }
 
+/// A seek Spotify may not have carried out yet.
+struct ExpectedSeek {
+    let trackID: String?
+    let until: Date
+
+    /// True if a reading still shows the position from before the seek.
+    func isStale(_ reading: SpotifyPlayback, comparedWith shown: SpotifyPlayback, now: Date = .now) -> Bool {
+        guard now <= until, reading.track?.id == trackID, reading.state == shown.state else { return false }
+        return abs(reading.position(at: now) - shown.position(at: now)) > 2
+    }
+}
+
 #if DEBUG
 /// For previews and tests.
 @MainActor
@@ -410,7 +436,7 @@ final class FakeSpotifyService: SpotifyServicing {
     }
     func nextTrack() async {}
     func previousTrack() async {}
-    func seek(to seconds: TimeInterval) async {
+    func seek(to seconds: TimeInterval) {
         playback.position = seconds
         playback.positionDate = .now
     }

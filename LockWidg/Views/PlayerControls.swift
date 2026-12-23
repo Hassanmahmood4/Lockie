@@ -30,7 +30,7 @@ struct ProgressRow: View {
                     tint: tint ?? .white.opacity(0.9),
                     dragFraction: $dragFraction
                 ) { fraction in
-                    Task { await spotify.seek(to: fraction * duration) }
+                    spotify.seek(to: fraction * duration)
                 }
                 .disabled(duration <= 0)
                 Text(times.remaining)
@@ -81,16 +81,29 @@ private struct ProgressBar: View {
             let shown = min(max(dragFraction ?? fraction, 0), 1)
             let active = dragFraction != nil || isHovering
             let barHeight = (active ? 10 : 6) * scale
+            let knob = (active ? 16 : 12) * scale
+            // The handle stays inside the bar at both ends.
+            let knobX = knob / 2 + (width - knob) * shown
 
             ZStack(alignment: .leading) {
                 Capsule().fill(.white.opacity(0.22))
                 Capsule().fill(tint)
-                    .frame(width: max(barHeight, width * shown))
+                    .frame(width: max(barHeight, knobX))
                     .animation(.easeInOut(duration: 0.6), value: tint)
             }
             .frame(height: barHeight)
+            .overlay(alignment: .leading) {
+                if isEnabled {
+                    Circle()
+                        .fill(.white)
+                        .shadow(color: .black.opacity(0.3), radius: 2 * scale, y: 1 * scale)
+                        .frame(width: knob, height: knob)
+                        .offset(x: knobX - knob / 2)
+                }
+            }
             .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
+            // Easier to grab than the bar looks.
+            .contentShape(Rectangle().inset(by: -5 * scale))
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
@@ -101,11 +114,8 @@ private struct ProgressBar: View {
                         guard isEnabled else { return }
                         let target = min(max(value.location.x / width, 0), 1)
                         onSeek(target)
-                        // Keep the dragged spot until Spotify confirms it.
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(400))
-                            dragFraction = nil
-                        }
+                        // The service holds the new spot from here.
+                        dragFraction = nil
                     }
             )
             .onHover { isHovering = $0 }
