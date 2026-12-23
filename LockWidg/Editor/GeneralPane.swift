@@ -131,6 +131,7 @@ struct GeneralPane: View {
 private enum SystemSettingsPage: String {
     case main = "x-apple.systempreferences:"
     case lockScreen = "x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension"
+    case screenRecording = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
     case wallpaper = "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension"
 
     @MainActor func open() {
@@ -178,6 +179,7 @@ private struct ScreenSaverPicker: View {
 
 private struct WallpaperRow: View {
     let wallpaper: any WallpaperServicing
+    @AppStorage("askedForScreenRecording") private var hasAsked = false
 
     var body: some View {
         LabeledContent("Current picture", value: wallpaper.imageURL?.lastPathComponent ?? "Not available")
@@ -188,6 +190,26 @@ private struct WallpaperRow: View {
             Spacer()
             Button("Open Wallpaper Settings") { SystemSettingsPage.wallpaper.open() }
         }
+        if wallpaper.isFileUnavailable, wallpaper.image == nil {
+            HStack {
+                Text(WallpaperCapture.isAllowed
+                    ? "LockWidg takes one picture of the wallpaper the next time you are on the desktop."
+                    : "Or let LockWidg take one still picture of the wallpaper. macOS calls this Screen Recording. LockWidg captures only the wallpaper and never records. After allowing it, quit LockWidg completely and open it again.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if !WallpaperCapture.isAllowed {
+                    Button("Allow Wallpaper Capture…") {
+                        if hasAsked {
+                            SystemSettingsPage.screenRecording.open()
+                        } else {
+                            hasAsked = true
+                            WallpaperCapture.requestPermission()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var message: String {
@@ -196,7 +218,7 @@ private struct WallpaperRow: View {
         }
         return wallpaper.image == nil
             ? "The file for this picture was moved or deleted, or access to its folder is off, so LockWidg cannot show it. System Settings still lists deleted pictures. Add one from a file that is still on your Mac."
-            : "The original file cannot be opened, so LockWidg is showing its saved copy."
+            : "The original file cannot be opened, so LockWidg is showing its saved picture."
     }
 }
 

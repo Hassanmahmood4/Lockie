@@ -30,6 +30,11 @@ struct WallpaperCopies: Sendable {
         return folder.appendingPathComponent(hash + ".jpg")
     }
 
+    /// Marks a copy as just used, so the least recently used one goes first.
+    func touch(_ original: URL) {
+        try? FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: location(for: original).path)
+    }
+
     private func removeOldest() {
         let files = FileManager.default
         guard let copies = try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }

@@ -44,6 +44,7 @@ final class WallpaperService: WallpaperServicing {
 
     @ObservationIgnored private var loadedKey: String?
     @ObservationIgnored private var request = 0
+    @ObservationIgnored private var captureTask: Task<Void, Never>?
     @ObservationIgnored private var observers = 0
     @ObservationIgnored private var watcher: WallpaperWatcher?
     @ObservationIgnored private var spaceObserver: NSObjectProtocol?
@@ -53,7 +54,7 @@ final class WallpaperService: WallpaperServicing {
         let workspace = NSWorkspace.shared
         let systemURL = workspace.desktopImageURL(for: screen)
         let options = workspace.desktopImageOptions(for: screen) ?? [:]
-        let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        let displayID = Self.displayID(of: screen)
 
         scaling = Self.scaling(from: options)
         fillColor = options[.fillColor] as? NSColor ?? .black
@@ -75,7 +76,42 @@ final class WallpaperService: WallpaperServicing {
             self.image = result.image
             self.tint = result.rgb.map(Self.clockTint)
             self.isFileUnavailable = !result.opened && result.url != nil
+            if self.isFileUnavailable, result.image == nil, let url = result.url {
+                self.captureOnce(url)
+            }
         }
+    }
+
+    /// Saves one picture of the desktop when the wallpaper has no file and no
+    /// copy yet. Does nothing without the Screen Recording permission.
+    private func captureOnce(_ url: URL) {
+        guard captureTask == nil, WallpaperCapture.isAllowed, Self.currentSpaceShows(url) else { return }
+        captureTask = Task {
+            // Let macOS finish fading to the new wallpaper.
+            try? await Task.sleep(for: .seconds(2))
+            var saved = false
+            if Self.currentSpaceShows(url), let screen = NSScreen.screens.first, let displayID = Self.displayID(of: screen),
+               let picture = await WallpaperCapture.capture(displayID: displayID, scale: screen.backingScaleFactor),
+               // The wallpaper or Space may have changed meanwhile.
+               Self.currentSpaceShows(url) {
+                await Task.detached(priority: .utility) { WallpaperCopies().save(picture, for: url) }.value
+                saved = FileManager.default.fileExists(atPath: WallpaperCopies().location(for: url).path)
+            }
+            self.captureTask = nil
+            // On failure, wait for the next change instead of trying forever.
+            if saved { self.refresh() }
+        }
+    }
+
+    /// False while a full-screen app's Space shows an older wallpaper.
+    private static func currentSpaceShows(_ url: URL) -> Bool {
+        guard let screen = NSScreen.screens.first, let displayID = displayID(of: screen) else { return false }
+        return NSWorkspace.shared.desktopImageURL(for: screen)?.path == url.path
+            && WallpaperStore.imageURL(forDisplay: displayID)?.path == url.path
+    }
+
+    private static func displayID(of screen: NSScreen) -> CGDirectDisplayID? {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
     }
 
     private struct LoadResult: Sendable {
@@ -106,6 +142,7 @@ final class WallpaperService: WallpaperServicing {
         }
         if let url, let original { copies.save(original, for: url) }
         let image = original ?? url.flatMap { decode(copies.location(for: $0), maxPixels: pixels) }
+        if let url, original == nil, image != nil { copies.touch(url) }
         return LoadResult(key: key, url: url, image: image, rgb: image.flatMap(ArtworkTint.tint(from:)), opened: original != nil)
     }
 

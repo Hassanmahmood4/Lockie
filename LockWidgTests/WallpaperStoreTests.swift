@@ -78,6 +78,17 @@ struct WallpaperCopiesTests {
         }
         let exists = pictures.map { FileManager.default.fileExists(atPath: copies.location(for: $0).path) }
         #expect(exists == [false, true, true])
+
+        // Using the older copy again keeps it when the next one is saved.
+        copies.touch(pictures[1])
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: -10)],
+            ofItemAtPath: copies.location(for: pictures[2]).path
+        )
+        let new = URL(fileURLWithPath: "/d.jpg")
+        copies.save(image, for: new)
+        let left = (pictures + [new]).map { FileManager.default.fileExists(atPath: copies.location(for: $0).path) }
+        #expect(left == [false, true, false, true])
     }
 }
 
