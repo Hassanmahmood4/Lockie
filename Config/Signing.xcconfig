@@ -1,0 +1,7 @@
+// Ad-hoc signing by default, so anyone can build LockWidg.
+// Config/Local.xcconfig (ignored by Git) can use your own certificate:
+//   CODE_SIGN_IDENTITY = Apple Development
+//   DEVELOPMENT_TEAM = <your team ID>
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+#include? "Local.xcconfig"

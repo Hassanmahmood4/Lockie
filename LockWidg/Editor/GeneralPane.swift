@@ -200,12 +200,11 @@ private struct WallpaperRow: View {
                 Spacer()
                 if !WallpaperCapture.isAllowed {
                     Button("Allow Wallpaper Capture…") {
-                        if hasAsked {
-                            SystemSettingsPage.screenRecording.open()
-                        } else {
-                            hasAsked = true
-                            WallpaperCapture.requestPermission()
-                        }
+                        // Asking also adds LockWidg to the list in System
+                        // Settings, but macOS shows its message only once.
+                        WallpaperCapture.requestPermission()
+                        if hasAsked { SystemSettingsPage.screenRecording.open() }
+                        hasAsked = true
                     }
                 }
             }
