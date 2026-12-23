@@ -116,10 +116,6 @@ private struct DisplayTimeRows: View {
         Set(AppSettings.batteryChoices + [settings.batteryMinutes]).sorted()
     }
 
-    private var showsSaver: Bool {
-        ScreenSaver.isAvailable && settings.batterySaverMinutes > 0
-    }
-
     var body: some View {
         Group {
             Picker("Turn on the lock screen", selection: $settings.lockAfterMinutes) {
@@ -131,14 +127,7 @@ private struct DisplayTimeRows: View {
             if hasBattery {
                 Toggle("On battery, turn the display off", isOn: $settings.turnsOffOnBattery)
                 if settings.turnsOffOnBattery {
-                    if ScreenSaver.isAvailable {
-                        Picker("Time on the lock screen before the screen saver", selection: $settings.batterySaverMinutes) {
-                            ForEach(AppSettings.batterySaverChoices, id: \.self) { minutes in
-                                Text(minutes == 0 ? "No screen saver" : GeneralPane.idleTitle(minutes)).tag(minutes)
-                            }
-                        }
-                    }
-                    Picker(showsSaver ? "Time on the screen saver before it turns off" : "Time on the lock screen before it turns off", selection: $settings.batteryMinutes) {
+                    Picker("Time on the lock screen before it turns off", selection: $settings.batteryMinutes) {
                         ForEach(batteryChoices, id: \.self) { minutes in
                             Text(GeneralPane.idleTitle(minutes)).tag(minutes)
                         }

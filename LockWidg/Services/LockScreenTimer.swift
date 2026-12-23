@@ -2,7 +2,7 @@ import AppKit
 import OSLog
 
 /// Decides how long the display stays on at the lock screen: on battery for a
-/// chosen time, with the screen saver before it turns off if wanted, on the power adapter for as long as the Mac is locked. Any key
+/// chosen time, on the power adapter for as long as the Mac is locked. Any key
 /// press, click or mouse movement starts the time again.
 ///
 /// Like IdleMonitor, it sleeps until the earliest moment the time could be up
@@ -12,18 +12,8 @@ final class LockScreenTimer {
     enum Mode: Equatable, Sendable {
         case leaveToMacOS
         case stayOn
-        /// With a screen saver, the display turns off `after` it started.
-        case turnOff(after: TimeInterval, saverAfter: TimeInterval? = nil)
+        case turnOff(after: TimeInterval)
     }
-
-    enum Step: Equatable, Sendable {
-        case wait(TimeInterval)
-        case startScreenSaver
-        case turnDisplayOff
-    }
-
-    /// Called when it is time for the screen saver.
-    var onScreenSaver: (() -> Void)?
 
     private var mode = Mode.leaveToMacOS
     private var task: Task<Void, Never>?
@@ -69,31 +59,6 @@ final class LockScreenTimer {
         limit - min(sinceStart, idle)
     }
 
-    /// What to do now. `saverStarted` is when the screen saver was started, in
-    /// seconds since the start, or nil if it was not.
-    nonisolated static func step(
-        displayOff: TimeInterval, saver: TimeInterval?, saverStarted: TimeInterval?,
-        sinceStart: TimeInterval, idle: TimeInterval
-    ) -> Step {
-        guard let saver else {
-            let left = remaining(limit: displayOff, sinceStart: sinceStart, idle: idle)
-            return left > 0 ? .wait(left) : .turnDisplayOff
-        }
-        // Input since the screen saver started has ended it. The second
-        // leaves room for the two clocks being read at different moments.
-        if let saverStarted, idle >= sinceStart - saverStarted - 1 {
-            let left = displayOff - (sinceStart - saverStarted)
-            return left > 0 ? .wait(left) : .turnDisplayOff
-        }
-        let left = remaining(limit: saver, sinceStart: sinceStart, idle: idle)
-        return left > 0 ? .wait(left) : .startScreenSaver
-    }
-
-    /// Call when the screen saver ends while the Mac is still locked.
-    func restart() {
-        if CGDisplayIsAsleep(CGMainDisplayID()) == 0 { hold() }
-    }
-
     private func hold() {
         release()
         guard mode != .leaveToMacOS else { return }
@@ -101,25 +66,17 @@ final class LockScreenTimer {
             options: [.idleDisplaySleepDisabled],
             reason: "Keeping the lock screen on"
         )
-        guard case .turnOff(let displayOff, let saver) = mode else { return }
+        guard case .turnOff(let limit) = mode else { return }
         let start = ContinuousClock.now
         task = Task { [weak self] in
-            var saverStarted: TimeInterval?
             while !Task.isCancelled {
                 let elapsed = (ContinuousClock.now - start) / .seconds(1)
-                switch Self.step(
-                    displayOff: displayOff, saver: saver, saverStarted: saverStarted,
-                    sinceStart: elapsed, idle: IdleMonitor.secondsIdle()
-                ) {
-                case .wait(let left):
-                    try? await Task.sleep(for: .seconds(max(left, 1)), tolerance: .seconds(2))
-                case .startScreenSaver:
-                    saverStarted = elapsed
-                    self?.onScreenSaver?()
-                case .turnDisplayOff:
+                let left = Self.remaining(limit: limit, sinceStart: elapsed, idle: IdleMonitor.secondsIdle())
+                if left <= 0 {
                     self?.turnDisplayOff()
                     return
                 }
+                try? await Task.sleep(for: .seconds(max(left, 1)), tolerance: .seconds(2))
             }
         }
     }
@@ -133,7 +90,6 @@ final class LockScreenTimer {
 
     private func turnDisplayOff() {
         release()
-        logger.info("Turning the display off")
         // Needs no administrator rights, unlike changing pmset's settings.
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
