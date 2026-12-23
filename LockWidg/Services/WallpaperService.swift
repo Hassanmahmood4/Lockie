@@ -65,16 +65,20 @@ final class WallpaperService: WallpaperServicing {
         let current = request
 
         Task {
-            let result = await Task.detached(priority: .utility) {
+            let result = await Task.detached(priority: .userInitiated) {
                 await Self.load(systemURL: systemURL, displayID: displayID, pixels: pixels, unless: loaded)
             }.value
             // Nil means nothing changed.
             guard let result, self.request == current else { return }
-            // A picture that did not open is tried again next time.
-            self.loadedKey = result.opened ? result.key : nil
+            // With no picture at all, try again next time.
+            self.loadedKey = result.image != nil ? result.key : nil
             self.imageURL = result.url
-            self.image = result.image
-            self.tint = result.rgb.map(Self.clockTint)
+            // Keep the previous picture until a capture replaces it, so no
+            // plain colour shows in between.
+            if result.image != nil || result.url == nil || !WallpaperCapture.isAllowed {
+                self.image = result.image
+                self.tint = result.rgb.map(Self.clockTint)
+            }
             self.isFileUnavailable = !result.opened && result.url != nil
             if self.isFileUnavailable, result.image == nil, let url = result.url {
                 self.captureOnce(url)
@@ -90,16 +94,28 @@ final class WallpaperService: WallpaperServicing {
             // Let macOS finish fading to the new wallpaper.
             try? await Task.sleep(for: .seconds(2))
             var saved = false
-            if Self.currentSpaceShows(url), let screen = NSScreen.screens.first, let displayID = Self.displayID(of: screen),
-               let picture = await WallpaperCapture.capture(displayID: displayID, scale: screen.backingScaleFactor),
-               // The wallpaper or Space may have changed meanwhile.
-               Self.currentSpaceShows(url) {
-                await Task.detached(priority: .utility) { WallpaperCopies().save(picture, for: url) }.value
-                saved = FileManager.default.fileExists(atPath: WallpaperCopies().location(for: url).path)
+            var tried = false
+            if Self.currentSpaceShows(url), let screen = NSScreen.screens.first, let displayID = Self.displayID(of: screen) {
+                tried = true
+                if let picture = await WallpaperCapture.capture(displayID: displayID, scale: screen.backingScaleFactor),
+                   // The wallpaper or Space may have changed meanwhile.
+                   Self.currentSpaceShows(url) {
+                    await Task.detached(priority: .utility) { WallpaperCopies().save(picture, for: url) }.value
+                    saved = FileManager.default.fileExists(atPath: WallpaperCopies().location(for: url).path)
+                }
             }
             self.captureTask = nil
-            // On failure, wait for the next change instead of trying forever.
-            if saved { self.refresh() }
+            if saved {
+                self.refresh()
+            } else if tried, Self.currentSpaceShows(url) {
+                // Do not leave an old wallpaper up. Wait for the next change
+                // instead of trying forever.
+                self.image = nil
+                self.tint = nil
+            } else if !Self.currentSpaceShows(url) {
+                // Changed again while waiting: handle the newer one.
+                self.refresh()
+            }
         }
     }
 

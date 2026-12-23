@@ -195,25 +195,32 @@ struct WallpaperView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Color(nsColor: wallpaper.fillColor)
+                // The desktop's colour only belongs around a picture that does
+                // not fill the screen. Alone, it would flash while loading.
+                wallpaper.image == nil ? Color.black : Color(nsColor: wallpaper.fillColor)
                 if let image = wallpaper.image {
-                    switch wallpaper.scaling {
-                    case .fill:
-                        Image(decorative: image, scale: 1)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                    case .fit:
-                        Image(decorative: image, scale: 1)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                    case .stretch:
-                        Image(decorative: image, scale: 1)
-                            .resizable()
-                    case .center:
-                        Image(decorative: image, scale: NSScreen.screens.first?.backingScaleFactor ?? 2)
+                    Group {
+                        switch wallpaper.scaling {
+                        case .fill:
+                            Image(decorative: image, scale: 1)
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                        case .fit:
+                            Image(decorative: image, scale: 1)
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                        case .stretch:
+                            Image(decorative: image, scale: 1)
+                                .resizable()
+                        case .center:
+                            Image(decorative: image, scale: NSScreen.screens.first?.backingScaleFactor ?? 2)
+                        }
                     }
+                    .id(ObjectIdentifier(image))
+                    .transition(.opacity)
                 }
             }
+            .animation(.easeInOut(duration: 0.35), value: wallpaper.image.map { ObjectIdentifier($0) })
             .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
         }
