@@ -97,7 +97,7 @@ It must look like an app Apple would ship with macOS 26.
 - Artwork thumbnail of 62 at the top left, with title, artist and a small waveform beside it. The waveform is a still `waveform` symbol in the artwork's colour (the user's choice, 2026-12-23: animated versions looked unnatural or cost too much CPU).
 - Below: elapsed time, progress bar and remaining time. Then previous, play/pause and next, centred, with a loop button at the right (Spotify's `repeating`, on or off).
 - The progress bar's played part, the waveform and the loop button (when on) take the cover's dominant colour (`ArtworkTint.accent`: colourful pixels grouped by hue, the largest group averaged, so the colour is really on the cover; `PlayerTint` keeps its hue and saturation and only lifts dark colours to 0.85 brightness; covers with under about 3% colourful pixels give white). The colour crossfades on track change.
-- Dragging the progress bar seeks. A white round handle shows that it can be dragged, and the area to grab is larger than the bar.
+- Dragging the progress bar seeks. No handle (the user rejected a white dot). The area to grab is larger than the bar. It is an AppKit view that accepts the first mouse press: a SwiftUI gesture loses it in a window without focus, so dragging never worked on the lock screen.
 - When the clock is tall, the panel moves down. Its top edge never goes below 572, so it stays above the password field.
 
 ### Full artwork view

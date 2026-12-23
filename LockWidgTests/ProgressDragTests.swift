@@ -32,6 +32,51 @@ struct ProgressDragTests {
         #expect(abs(spotify.playback.position / duration - 0.75) < 0.03)
     }
 
+    /// The whole view, in a window that could take focus but never does, as
+    /// on the lock screen. The first press must already count.
+    @Test(arguments: [PlayerLayout.compact, .full], [SpotifyPlayerState.playing, .paused])
+    func draggingSeeksInsideTheFullView(layout: PlayerLayout, playerState: SpotifyPlayerState) async throws {
+        let spotify = FakeSpotifyService()
+        spotify.playback.state = playerState
+        let duration = try #require(spotify.playback.track?.duration)
+        let settings = AppSettings(defaults: try #require(UserDefaults(suiteName: "ProgressDragTests")))
+        settings.resetClock(for: layout)
+        let services = AmbientServices(
+            spotify: spotify, wallpaper: WallpaperService(), battery: FakeBatteryService(),
+            weather: FakeWeatherService(), settings: settings, state: AmbientState(settings: settings)
+        )
+        services.state.playerLayout = layout
+        let window = UnfocusedWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.setFrame(NSRect(x: -5000, y: -5000, width: 1440, height: 900), display: false)
+        window.contentView = NSHostingView(rootView: AmbientView(services: services, context: .overlay))
+        window.orderFrontRegardless()
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(900))
+
+        // Distance from the top of the view to the middle of the bar.
+        let clockBottom = ClockBlock.bottom(settings: settings.clock(for: layout), layout: layout, weather: services.weather, battery: services.battery)
+        let compactTop = AmbientLayout.compactPanelTop(clockBottom: clockBottom)
+        // Middle, top and bottom of the area that can be grabbed.
+        let middle = layout == .compact ? compactTop + 90 : AmbientLayout.fullPanelTop + 70
+        let candidates = [middle, middle - 10, middle + 10]
+        for top in candidates {
+            spotify.playback.position = 10
+            let y = window.frame.height - top
+            try send(.leftMouseDown, x: 660, y: y, to: window)
+            try await Task.sleep(for: .milliseconds(50))
+            for x in stride(from: 680.0, through: 760, by: 20) {
+                try send(.leftMouseDragged, x: x, y: y, to: window)
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try send(.leftMouseUp, x: 760, y: y, to: window)
+            try await Task.sleep(for: .milliseconds(150))
+            let fraction = spotify.playback.position / duration
+            #expect(!window.isKeyWindow)
+            #expect(fraction > 0.6 && fraction < 0.8, "top \(top) gave \(fraction)")
+        }
+    }
+
     private func send(_ type: NSEvent.EventType, x: CGFloat, y: CGFloat = 20, to window: NSWindow) throws {
         let event = try #require(NSEvent.mouseEvent(
             with: type, location: NSPoint(x: x, y: y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -39,6 +84,11 @@ struct ProgressDragTests {
         ))
         window.sendEvent(event)
     }
+}
+
+private final class UnfocusedWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override func makeKey() {}
 }
 
 struct ExpectedSeekTests {

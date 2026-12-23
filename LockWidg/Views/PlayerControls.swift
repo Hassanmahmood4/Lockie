@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Elapsed time, a progress bar that seeks when dragged, and remaining time.
@@ -81,43 +82,28 @@ private struct ProgressBar: View {
             let shown = min(max(dragFraction ?? fraction, 0), 1)
             let active = dragFraction != nil || isHovering
             let barHeight = (active ? 10 : 6) * scale
-            let knob = (active ? 16 : 12) * scale
-            // The handle stays inside the bar at both ends.
-            let knobX = knob / 2 + (width - knob) * shown
 
             ZStack(alignment: .leading) {
                 Capsule().fill(.white.opacity(0.22))
                 Capsule().fill(tint)
-                    .frame(width: max(barHeight, knobX))
+                    .frame(width: max(barHeight, width * shown))
                     .animation(.easeInOut(duration: 0.6), value: tint)
             }
             .frame(height: barHeight)
-            .overlay(alignment: .leading) {
-                if isEnabled {
-                    Circle()
-                        .fill(.white)
-                        .shadow(color: .black.opacity(0.3), radius: 2 * scale, y: 1 * scale)
-                        .frame(width: knob, height: knob)
-                        .offset(x: knobX - knob / 2)
-                }
-            }
             .frame(maxHeight: .infinity)
-            // Easier to grab than the bar looks.
-            .contentShape(Rectangle().inset(by: -5 * scale))
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        guard isEnabled else { return }
-                        dragFraction = min(max(value.location.x / width, 0), 1)
-                    }
-                    .onEnded { value in
-                        guard isEnabled else { return }
-                        let target = min(max(value.location.x / width, 0), 1)
+            .overlay {
+                BarDragArea(
+                    isEnabled: isEnabled,
+                    onDrag: { dragFraction = $0 },
+                    onEnd: { target in
                         onSeek(target)
                         // The service holds the new spot from here.
                         dragFraction = nil
                     }
-            )
+                )
+                // Easier to grab than the bar looks.
+                .padding(.vertical, -5 * scale)
+            }
             .onHover { isHovering = $0 }
             .animation(.easeOut(duration: 0.15), value: active)
         }
@@ -125,6 +111,43 @@ private struct ProgressBar: View {
         .accessibilityElement()
         .accessibilityLabel("Playback position")
         .accessibilityValue("\(Int(fraction * 100)) percent")
+    }
+}
+
+/// Follows the mouse along the progress bar.
+///
+/// An AppKit view, because a SwiftUI gesture misses the first press in a
+/// window without keyboard focus: macOS spends it on focusing the window. The
+/// lock screen window never gets focus, so there every drag was lost.
+private struct BarDragArea: NSViewRepresentable {
+    let isEnabled: Bool
+    let onDrag: (Double) -> Void
+    let onEnd: (Double) -> Void
+
+    func makeNSView(context: Context) -> DragView { DragView() }
+
+    func updateNSView(_ view: DragView, context: Context) {
+        view.isEnabled = isEnabled
+        view.onDrag = onDrag
+        view.onEnd = onEnd
+    }
+
+    final class DragView: NSView {
+        var isEnabled = true
+        var onDrag: (Double) -> Void = { _ in }
+        var onEnd: (Double) -> Void = { _ in }
+
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { isEnabled ? super.hitTest(point) : nil }
+        override func mouseDown(with event: NSEvent) { onDrag(fraction(event)) }
+        override func mouseDragged(with event: NSEvent) { onDrag(fraction(event)) }
+        override func mouseUp(with event: NSEvent) { onEnd(fraction(event)) }
+
+        private func fraction(_ event: NSEvent) -> Double {
+            let x = convert(event.locationInWindow, from: nil).x
+            return min(max(x / max(bounds.width, 1), 0), 1)
+        }
     }
 }
 
