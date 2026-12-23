@@ -187,8 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func startIdleTimers() {
         guard !isLocked else { return }
         if !overlay.isShown { idleMonitor.start(minutes: settings.idleStartMinutes) }
-        let locks = settings.showOnLockScreen && settings.staysOnWithAdapter
-        autoLock.start(minutes: locks ? settings.adapterLockMinutes : 0)
+        autoLock.start(minutes: settings.showOnLockScreen ? settings.lockAfterMinutes : 0)
     }
 
     private func watchSettings() {
@@ -196,8 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = settings.shortcut
             _ = settings.idleStartMinutes
             _ = settings.showOnLockScreen
-            _ = settings.staysOnWithAdapter
-            _ = settings.adapterLockMinutes
+            _ = settings.lockAfterMinutes
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }

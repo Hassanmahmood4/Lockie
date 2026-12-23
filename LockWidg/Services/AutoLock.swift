@@ -1,66 +1,66 @@
 import AppKit
-import IOKit.ps
 import IOKit.pwr_mgt
-import notify
 import OSLog
 
-/// Locks the Mac after a chosen time without input, on the power adapter only.
+/// Locks the Mac after a chosen time without input, with the display still on,
+/// so the lock screen view can be seen.
 ///
-/// The display stays on, unlike when macOS locks by itself. Like IdleMonitor,
-/// it sleeps until the time could be up instead of polling.
+/// macOS may be set to turn the display off sooner, which would lock the Mac
+/// with a black screen, so this holds the display on until it locks. Like
+/// IdleMonitor, it sleeps until the time could be up instead of polling.
 @MainActor
 final class AutoLock {
-    private var minutes = 0
     private var task: Task<Void, Never>?
-    private var powerToken: Int32?
+    private var hold: (any NSObjectProtocol)?
     private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "AutoLock")
 
     /// 0 minutes turns it off. Call again after unlocking.
     func start(minutes: Int) {
         stop()
         guard minutes > 0, ScreenLock.isAvailable else { return }
-        self.minutes = minutes
-        // macOS calls this when the adapter is connected or disconnected.
-        var token: Int32 = 0
-        let status = notify_register_dispatch(kIOPSNotifyPowerSource, &token, .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.wait() }
-        }
-        if status == 0 { powerToken = token }
-        wait()
-    }
-
-    func stop() {
-        task?.cancel()
-        task = nil
-        if let powerToken { notify_cancel(powerToken) }
-        powerToken = nil
-    }
-
-    private func wait() {
-        task?.cancel()
-        task = nil
-        guard !PowerSource.isOnBattery else { return }
+        logger.info("Locking after \(minutes, privacy: .public) minutes without input")
+        hold = ProcessInfo.processInfo.beginActivity(
+            options: [.idleDisplaySleepDisabled],
+            reason: "Keeping the display on until the lock screen shows"
+        )
         let limit = TimeInterval(minutes * 60)
         let start = ContinuousClock.now
         task = Task { [weak self] in
             while !Task.isCancelled {
-                // Counts from here, so plugging in never locks at once.
+                // Counts from here, so changing the setting never locks at once.
                 let elapsed = (ContinuousClock.now - start) / .seconds(1)
                 let left = LockScreenTimer.remaining(limit: limit, sinceStart: elapsed, idle: IdleMonitor.secondsIdle())
                 if left > 0 {
                     try? await Task.sleep(for: .seconds(max(left, 1)), tolerance: .seconds(2))
                 } else if DisplayHolds.isHeldByAnotherApp {
                     // A film or a call is on. Look again in a minute.
+                    self?.logger.info("Not locking: another app keeps the display on")
                     try? await Task.sleep(for: .seconds(60), tolerance: .seconds(10))
                 } else {
-                    if ScreenLock.isUnlockedAndInFront {
-                        self?.logger.info("Locking after \(limit, privacy: .public) seconds without input")
-                        ScreenLock.lock()
-                    }
+                    self?.lock()
                     return
                 }
             }
         }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+        if let hold { ProcessInfo.processInfo.endActivity(hold) }
+        hold = nil
+    }
+
+    private func lock() {
+        if ScreenLock.isUnlockedAndInFront {
+            // Starts the macOS display time again. The Mac has been idle for
+            // longer than that, so the display could go off while locking.
+            var assertion: IOPMAssertionID = 0
+            IOPMAssertionDeclareUserActivity("LockWidg shows the lock screen" as CFString, kIOPMUserActiveLocal, &assertion)
+            let result = ScreenLock.lock()
+            logger.info("Locked, result \(result, privacy: .public)")
+        }
+        stop()
     }
 }
 
@@ -108,7 +108,7 @@ enum ScreenLock {
             && session[kCGSessionOnConsoleKey] as? Bool == true
     }
 
-    static func lock() {
-        _ = function?()
+    static func lock() -> Int32 {
+        function?() ?? -1
     }
 }

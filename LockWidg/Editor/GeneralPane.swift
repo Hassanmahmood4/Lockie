@@ -118,10 +118,16 @@ private struct DisplayTimeRows: View {
 
     var body: some View {
         Group {
+            Picker("Turn on the lock screen", selection: $settings.lockAfterMinutes) {
+                ForEach(AppSettings.lockAfterChoices, id: \.self) { minutes in
+                    Text(minutes == 0 ? "Only when I lock the Mac" : GeneralPane.idleTitle(minutes)).tag(minutes)
+                }
+            }
+            .disabled(!ScreenLock.isAvailable)
             if hasBattery {
                 Toggle("On battery, turn the display off", isOn: $settings.turnsOffOnBattery)
                 if settings.turnsOffOnBattery {
-                    Picker("Turn display off", selection: $settings.batteryMinutes) {
+                    Picker("Time on the lock screen before it turns off", selection: $settings.batteryMinutes) {
                         ForEach(batteryChoices, id: \.self) { minutes in
                             Text(GeneralPane.idleTitle(minutes)).tag(minutes)
                         }
@@ -129,14 +135,6 @@ private struct DisplayTimeRows: View {
                 }
             }
             Toggle("On power adapter, keep the display on", isOn: $settings.staysOnWithAdapter)
-            if settings.staysOnWithAdapter {
-                Picker("Turn on the lock screen", selection: $settings.adapterLockMinutes) {
-                    ForEach(AppSettings.adapterLockChoices, id: \.self) { minutes in
-                        Text(minutes == 0 ? "Only when I lock the Mac" : GeneralPane.idleTitle(minutes)).tag(minutes)
-                    }
-                }
-                .disabled(!ScreenLock.isAvailable)
-            }
         }
         .disabled(macOS.isApplying)
         .onChange(of: settings.turnsOffOnBattery) { apply() }
@@ -156,7 +154,7 @@ private struct DisplayTimeRows: View {
                 Button("Update System Settings…") { apply() }
             }
         } else {
-            Text("These times are also set in System Settings under Lock Screen, so they apply while the Mac is unlocked too. macOS asks for your password to change them.")
+            Text("The lock screen turns on after this long without input, unless a video or call is on. The display options are also set in System Settings under Lock Screen, so macOS asks for your password when you change them.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
