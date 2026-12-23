@@ -109,6 +109,7 @@ It must look like an app Apple would ship with macOS 26.
 - Controls: glass panel of 340 x 164, corner radius 34, top edge at 552 (bottom 716, just above the system lock screen message), with no thumbnail. Moved up from 624 at the user's request: it covered the password area on the lock screen.
 - As in the compact player: a still waveform at the right of the centred title, a loop button at the right of the controls, and the progress bar, waveform and loop button (when on) in the artwork's colour (`PlayerTint`).
 - Weather and battery sit beside the date, on one line.
+- The user can move the artwork and the player (user's request, 2026-12-24), only in this view, by dragging them in the on-screen editor or with the arrow keys. `BigViewLayout` keeps them on a 20-point grid that runs through the standard places, 20 apart from each other, 12 from the date row and numerals, 40 from the screen's sides, and between 64 and 716 from the top. When the clock grows into one, it moves to the nearest free place and returns when there is room. The places above are the standard ones, and Reset brings them back.
 - Transition: about 0.55 seconds, one continuous movement of the same artwork using `matchedGeometryEffect`. With Reduce Motion on, crossfade instead.
 - A track change crossfades artwork, background and clock tint together.
 

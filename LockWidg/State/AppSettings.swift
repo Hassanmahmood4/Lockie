@@ -26,6 +26,11 @@ final class AppSettings {
         didSet { save(fullClock, key: Keys.fullClock) }
     }
 
+    /// Where the artwork and the player sit in the full artwork view.
+    var bigViewPlacement: BigViewPlacement {
+        didSet { save(bigViewPlacement, key: Keys.bigViewPlacement) }
+    }
+
     /// Nil until the user picks a city. Weather stays hidden until then.
     var weatherLocation: WeatherLocation? {
         didSet {
@@ -114,6 +119,7 @@ final class AppSettings {
             .clamped(for: .compact) ?? .compactDefault
         fullClock = Self.load(ClockSettings.self, key: Keys.fullClock, defaults: defaults)?
             .clamped(for: .full) ?? .fullDefault
+        bigViewPlacement = Self.load(BigViewPlacement.self, key: Keys.bigViewPlacement, defaults: defaults) ?? .standard
     }
 
     func clock(for layout: PlayerLayout) -> ClockSettings {
@@ -132,6 +138,16 @@ final class AppSettings {
         setClock(.defaults(for: layout), for: layout)
     }
 
+    /// The clock and, in the full artwork view, where things sit.
+    func resetView(for layout: PlayerLayout) {
+        resetClock(for: layout)
+        if layout == .full, bigViewPlacement != .standard { bigViewPlacement = .standard }
+    }
+
+    func isViewStandard(for layout: PlayerLayout) -> Bool {
+        clock(for: layout) == .defaults(for: layout) && (layout == .compact || bigViewPlacement == .standard)
+    }
+
     private func save<T: Encodable>(_ value: T, key: String) {
         if let data = try? JSONEncoder().encode(value) {
             defaults.set(data, forKey: key)
@@ -146,6 +162,7 @@ final class AppSettings {
         static let lastPlayerLayout = "lastPlayerLayout"
         static let compactClock = "compactClock"
         static let fullClock = "fullClock"
+        static let bigViewPlacement = "bigViewPlacement"
         static let weatherLocation = "weatherLocation"
         static let temperatureUnit = "temperatureUnit"
         static let showOnLockScreen = "showOnLockScreen"

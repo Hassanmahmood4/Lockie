@@ -2,7 +2,8 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-/// Full screen over a live copy of the view, for adjusting the clock in place.
+/// Full screen over a live copy of the view, for adjusting the clock,
+/// and in the Big View the places of the artwork and the player.
 @MainActor
 final class ScreenEditorController {
     private let services: AmbientServices
@@ -109,6 +110,10 @@ struct ScreenEditorView: View {
                 AmbientView(services: services, context: .overlay, forcedLayout: layout)
                     .allowsHitTesting(false)
 
+                if layout == .full {
+                    BigViewArranger(services: services, size: geometry.size)
+                }
+
                 TimelineView(.everyMinute) { context in
                     handle(date: context.date, size: geometry.size, scale: scale)
                 }
@@ -208,10 +213,10 @@ struct ScreenEditorView: View {
 
             Spacer()
 
-            Button("Reset") { settings.resetClock(for: layout) }
+            Button("Reset") { settings.resetView(for: layout) }
                 .buttonStyle(.glass)
                 .controlSize(.large)
-                .disabled(settings.clock(for: layout) == .defaults(for: layout))
+                .disabled(settings.isViewStandard(for: layout))
         }
     }
 

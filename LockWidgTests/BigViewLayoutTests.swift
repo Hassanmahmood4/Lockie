@@ -1,0 +1,102 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import LockWidg
+
+struct BigViewLayoutTests {
+    /// A clock like the standard one: date row, then numerals down to `bottom`.
+    private func layout(clockBottom: CGFloat = 200, numerals: CGFloat = 320, width: CGFloat = 1440) -> BigViewLayout {
+        BigViewLayout(
+            width: width,
+            artworkSide: AmbientLayout.artworkSide(clockBottom: clockBottom),
+            clock: [
+                CGRect(x: -345, y: 64, width: 690, height: 26),
+                CGRect(x: -numerals / 2, y: 102, width: numerals, height: clockBottom - 102),
+            ]
+        )
+    }
+
+    private func expectClear(_ frames: BigViewLayout.Frames, _ layout: BigViewLayout, _ note: String) {
+        #expect(layout.isFree(frames.artwork, avoiding: frames.panel), "artwork \(note)")
+        #expect(layout.isFree(frames.panel, avoiding: frames.artwork), "panel \(note)")
+        #expect(!frames.artwork.intersects(frames.panel), "overlap \(note)")
+        #expect(max(frames.artwork.maxY, frames.panel.maxY) <= 716.5, "password area \(note)")
+    }
+
+    @Test func standardPlacesAreUnchanged() {
+        let frames = layout(clockBottom: 200).frames(for: .standard)
+        #expect(frames.artwork == CGRect(x: -150, y: 228, width: 300, height: 300))
+        #expect(frames.panel == CGRect(x: -170, y: 552, width: 340, height: 164))
+    }
+
+    @Test func movesAlongTheGrid() {
+        let layout = layout()
+        let moved = layout.moving(.artwork, to: CGPoint(x: -407, y: 383), in: .standard)
+        #expect(moved.artworkX == -400)
+        #expect((moved.artworkBottom - 528).truncatingRemainder(dividingBy: 20) == 0)
+        #expect(moved.panelX == 0 && moved.panelTop == 552)
+    }
+
+    /// Drags each item across the whole screen and beyond, for small and
+    /// large clocks.
+    @Test func nothingEverOverlaps() {
+        for (bottom, numerals) in [(160.0, 220.0), (250, 420), (402, 520)] {
+            for width in [1440.0, 1900] {
+                let layout = layout(clockBottom: bottom, numerals: numerals, width: width)
+                var placement = BigViewPlacement.standard
+                expectClear(layout.frames(for: placement), layout, "standard, clock to \(bottom)")
+                for item in [BigViewItem.artwork, .panel, .artwork] {
+                    for x in stride(from: -1000.0, through: 1000, by: 125) {
+                        for y in stride(from: -100.0, through: 1000, by: 110) {
+                            placement = layout.moving(item, to: CGPoint(x: x, y: y), in: placement)
+                            expectClear(layout.frames(for: placement), layout, "\(item) to \(x), \(y), clock to \(bottom)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func movingOneLeavesTheOther() {
+        let layout = layout()
+        let before = layout.frames(for: .standard)
+        // Straight onto the player: the artwork stops beside it.
+        let after = layout.frames(for: layout.moving(.artwork, to: CGPoint(x: 0, y: 634), in: .standard))
+        #expect(after.panel == before.panel)
+        expectClear(after, layout, "dropped on the player")
+    }
+
+    @Test func canSitSideBySideAndLevel() {
+        let layout = layout()
+        var placement = layout.moving(.artwork, to: CGPoint(x: -300, y: 480), in: .standard)
+        let artwork = layout.frames(for: placement).artwork
+        placement = layout.moving(.panel, to: CGPoint(x: 200, y: artwork.midY + 1), in: placement)
+        #expect(abs(layout.frames(for: placement).panel.midY - artwork.midY) < 0.01)
+    }
+
+    @Test func growingTheClockPushesAsideAndShrinkingBringsBack() {
+        let small = layout(clockBottom: 160, numerals: 220)
+        // Beside the numerals, level with them.
+        let placement = small.moving(.panel, to: CGPoint(x: 340, y: 220), in: .standard)
+        let before = small.frames(for: placement)
+        let large = layout(clockBottom: 400, numerals: 560)
+        let pushed = large.frames(for: placement)
+        #expect(pushed.panel != before.panel)
+        expectClear(pushed, large, "after the clock grew")
+        #expect(small.frames(for: placement) == before)
+    }
+
+    @MainActor @Test func placementIsSavedAndReset() throws {
+        let name = "BigViewLayoutTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.isViewStandard(for: .full))
+        settings.bigViewPlacement.panelX = 200
+        #expect(AppSettings(defaults: defaults).bigViewPlacement.panelX == 200)
+        #expect(!settings.isViewStandard(for: .full))
+        #expect(settings.isViewStandard(for: .compact))
+        settings.resetView(for: .full)
+        #expect(AppSettings(defaults: defaults).bigViewPlacement == .standard)
+    }
+}

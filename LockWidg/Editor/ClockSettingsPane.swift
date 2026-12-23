@@ -84,8 +84,8 @@ struct ClockSettingsPane: View {
 
             Section {
                 HStack {
-                    Button("Reset") { settings.resetClock(for: layout) }
-                        .disabled(clock == .defaults(for: layout))
+                    Button("Reset") { settings.resetView(for: layout) }
+                        .disabled(settings.isViewStandard(for: layout))
                     Spacer()
                     Button("Edit on Screen") { actions.editOnScreen(layout) }
                         .buttonStyle(.borderedProminent)

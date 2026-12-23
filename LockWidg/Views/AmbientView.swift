@@ -62,6 +62,7 @@ struct AmbientView: View {
             // When only the clock shows, a forced Big View still previews its own clock.
             let clockLayout: PlayerLayout = showsFull || (mode == .clock && forcedLayout == .full) ? .full : .compact
             let clockSettings = services.settings.clock(for: clockLayout)
+            let bigView = showsFull ? BigViewLayout(services: services, size: geometry.size).frames(for: services.settings.bigViewPlacement) : nil
             let clockBottom = ClockBlock.bottom(
                 settings: clockSettings,
                 layout: clockLayout,
@@ -70,7 +71,7 @@ struct AmbientView: View {
             )
 
             ZStack(alignment: .top) {
-                background(showsFull: showsFull, scale: scale)
+                background(bigView: bigView, size: geometry.size, scale: scale)
 
                 ClockBlock(
                     settings: clockSettings,
@@ -87,7 +88,7 @@ struct AmbientView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
                 if case .player(let dimmed) = mode {
-                    players(showsFull: showsFull, clockBottom: clockBottom, scale: scale)
+                    players(bigView: bigView, clockBottom: clockBottom, scale: scale)
                         .environment(\.playerPaused, dimmed)
                         .transition(.opacity)
                 }
@@ -105,7 +106,7 @@ struct AmbientView: View {
     // MARK: Background
 
     @ViewBuilder
-    private func background(showsFull: Bool, scale: CGFloat) -> some View {
+    private func background(bigView: BigViewLayout.Frames?, size: CGSize, scale: CGFloat) -> some View {
         ZStack {
             if context != .lockScreen {
                 WallpaperView(wallpaper: services.wallpaper)
@@ -113,8 +114,12 @@ struct AmbientView: View {
             // The Big View: the artwork blurred across the whole screen, on
             // the lock screen too (the user's choice), with the glow drawn
             // with the players on top.
-            if showsFull {
-                ArtworkBackground(image: spotify.artwork, focus: bloomFocus)
+            if let artwork = bigView?.artwork {
+                // Lightest where the big artwork sits.
+                ArtworkBackground(image: spotify.artwork, focus: UnitPoint(
+                    x: 0.5 + artwork.midX * scale / max(size.width, 1),
+                    y: artwork.midY * scale / max(size.height, 1)
+                ))
                     .transition(.opacity)
             }
         }
@@ -135,30 +140,21 @@ struct AmbientView: View {
         reduceMotion ? .opacity : .identity
     }
 
-    /// Where the big artwork sits, so the background is lightest there.
-    private var bloomFocus: UnitPoint {
-        let fullClock = services.settings.clock(for: .full)
-        let clockBottom = ClockBlock.bottom(settings: fullClock, layout: .full, weather: services.weather, battery: services.battery)
-        let side = AmbientLayout.artworkSide(clockBottom: clockBottom)
-        return UnitPoint(x: 0.5, y: (AmbientLayout.artworkBottom - side / 2) / AmbientLayout.designSize.height)
-    }
-
     private func setLayout(_ layout: PlayerLayout) {
         guard forcedLayout == nil else { return }
         withAnimation(transition) { state.playerLayout = layout }
     }
 
     @ViewBuilder
-    private func players(showsFull: Bool, clockBottom: CGFloat, scale: CGFloat) -> some View {
+    private func players(bigView: BigViewLayout.Frames?, clockBottom: CGFloat, scale: CGFloat) -> some View {
         GlassEffectContainer(spacing: 40 * scale) {
             ZStack(alignment: .top) {
-                if showsFull {
-                    let side = AmbientLayout.artworkSide(clockBottom: clockBottom)
+                if let bigView {
+                    let side = bigView.artwork.width
                     let glow = side * AmbientLayout.glowScale * scale
-                    let artworkCentre = (AmbientLayout.artworkBottom - side / 2) * scale
 
                     ArtworkGlow(image: spotify.artwork, diameter: glow)
-                        .offset(y: artworkCentre - glow / 2)
+                        .offset(x: bigView.artwork.midX * scale, y: bigView.artwork.midY * scale - glow / 2)
                         .transition(.opacity)
 
                     LargeArtwork(
@@ -168,11 +164,13 @@ struct AmbientView: View {
                         artworkNamespace: artworkNamespace,
                         matchesArtwork: !reduceMotion
                     ) { setLayout(.compact) }
-                    .padding(.top, (AmbientLayout.artworkBottom - side) * scale)
+                    .padding(.top, bigView.artwork.minY * scale)
+                    .offset(x: bigView.artwork.midX * scale)
                     .transition(reduceMotion ? .opacity : .identity)
 
                     FullPlayerControls(spotify: spotify, volume: services.volume, scale: scale, glassNamespace: glassNamespace)
-                        .padding(.top, AmbientLayout.fullPanelTop * scale)
+                        .padding(.top, bigView.panel.minY * scale)
+                        .offset(x: bigView.panel.midX * scale)
                         .transition(panelTransition)
                 } else {
                     CompactPlayer(
