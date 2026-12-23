@@ -32,12 +32,15 @@ struct VolumeRow: View {
 
         HStack(spacing: 10 * scale) {
             Image(systemName: volume == 0 ? "speaker.slash.fill" : "speaker.fill")
+                .contentTransition(.symbolEffect(.replace))
+                .animation(.smooth(duration: 0.3), value: volume == 0)
                 .frame(width: 44 * scale, alignment: .leading)
             ProgressBar(
                 fraction: volume ?? 0,
                 scale: scale,
                 tint: .white.opacity(0.9),
                 label: "Volume",
+                isSmooth: true,
                 // Heard while dragging, unlike a seek.
                 dragFraction: Binding(
                     get: { dragFraction },
@@ -128,11 +131,23 @@ private struct ProgressBar: View {
     let scale: CGFloat
     let tint: Color
     var label = "Playback position"
+    /// Glides to a new level. Not for the song, which moves every second:
+    /// animating that inside the glass would cost energy all the time.
+    var isSmooth = false
     @Binding var dragFraction: Double?
     let onSeek: (Double) -> Void
 
     @State private var isHovering = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Closer to the mouse while dragging, softer for the volume keys. A held
+    /// key keeps one continuous movement, because springs carry on from where
+    /// they are.
+    private var glide: Animation? {
+        guard isSmooth, !reduceMotion else { return nil }
+        return .smooth(duration: dragFraction == nil ? 0.3 : 0.1)
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -143,11 +158,15 @@ private struct ProgressBar: View {
 
             ZStack(alignment: .leading) {
                 Capsule().fill(.white.opacity(0.22))
+                // Slides under the track's shape, so it empties completely
+                // and keeps its round end at any level.
                 Capsule().fill(tint)
-                    .frame(width: max(barHeight, width * shown))
+                    .offset(x: -width * (1 - shown))
+                    .animation(glide, value: shown)
                     .animation(.easeInOut(duration: 0.6), value: tint)
             }
             .frame(height: barHeight)
+            .clipShape(Capsule())
             .frame(maxHeight: .infinity)
             .overlay {
                 BarDragArea(
