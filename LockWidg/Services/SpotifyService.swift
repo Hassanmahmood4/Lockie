@@ -27,6 +27,8 @@ protocol SpotifyServicing: AnyObject, Observable {
     /// Moves at once; Spotify follows.
     func seek(to seconds: TimeInterval)
     func setRepeating(_ on: Bool) async
+    /// 0 to 100. Moves at once; Spotify follows.
+    func setVolume(_ volume: Int)
 }
 
 /// Controls the Spotify desktop app through Apple Events.
@@ -61,6 +63,11 @@ final class SpotifyService: SpotifyServicing {
     @ObservationIgnored private var expectedState: (state: SpotifyPlayerState, until: Date)?
     /// The same, for the repeat switch.
     @ObservationIgnored private var expectedRepeat: (on: Bool, until: Date)?
+    /// The volume last asked for, kept until a short time passes.
+    @ObservationIgnored private var expectedVolumeUntil: Date?
+    /// The newest volume not yet sent. Dragging sends one at a time.
+    @ObservationIgnored private var pendingVolume: Int?
+    @ObservationIgnored private var volumeTask: Task<Void, Never>?
     @ObservationIgnored private var needsResync = false
     @ObservationIgnored private var artworkURL: URL?
     @ObservationIgnored private let defaults: UserDefaults
@@ -188,7 +195,8 @@ final class SpotifyService: SpotifyServicing {
                 track: snapshot.track,
                 position: snapshot.position,
                 positionDate: .now,
-                repeating: snapshot.repeating
+                repeating: snapshot.repeating,
+                volume: snapshot.volume
             ))
         } catch let error as AppleScriptError {
             handle(error)
@@ -223,6 +231,12 @@ final class SpotifyService: SpotifyServicing {
                 expectedRepeat = nil
             } else {
                 newPlayback.repeating = playback.repeating
+            }
+        }
+        if let shown = playback.volume, let read = newPlayback.volume, shown != read {
+            // Spotify can report one less than it was set to.
+            if abs(shown - read) == 1 || Date.now <= expectedVolumeUntil ?? .distantPast {
+                newPlayback.volume = shown
             }
         }
         if playback != newPlayback { playback = newPlayback }
@@ -305,6 +319,29 @@ final class SpotifyService: SpotifyServicing {
         await command(Self.timed("tell application id \"com.spotify.client\" to set repeating to \(on)"))
     }
 
+    func setVolume(_ volume: Int) {
+        guard canControl else { return }
+        let target = min(max(volume, 0), 100)
+        guard target != playback.volume else { return }
+        playback.volume = target
+        expectedVolumeUntil = .now + 2
+        pendingVolume = target
+        guard volumeTask == nil else { return }
+        volumeTask = Task {
+            // A drag changes the value faster than Spotify answers, so only
+            // the newest one is sent each time.
+            while let next = pendingVolume {
+                pendingVolume = nil
+                do {
+                    try await runner.run(Self.timed("tell application id \"com.spotify.client\" to set sound volume to \(next)"), cache: false)
+                } catch let error as AppleScriptError {
+                    handle(error)
+                } catch {}
+            }
+            volumeTask = nil
+        }
+    }
+
     private var canControl: Bool {
         Self.isRunning && authorization == .granted
     }
@@ -339,6 +376,10 @@ final class SpotifyService: SpotifyServicing {
         set trackDuration to 0
         set trackID to ""
         set isRepeating to false
+        set playerVolume to -1
+        try
+            set playerVolume to sound volume
+        end try
         try
             set isRepeating to repeating
         end try
@@ -366,7 +407,7 @@ final class SpotifyService: SpotifyServicing {
         try
             set trackID to id of current track
         end try
-        return {playerState, playerPosition, trackName, trackArtist, trackAlbum, trackArtwork, trackDuration, trackID, isRepeating}
+        return {playerState, playerPosition, trackName, trackArtist, trackAlbum, trackArtwork, trackDuration, trackID, isRepeating, playerVolume}
     end tell
     end timeout
     """
@@ -418,7 +459,8 @@ final class FakeSpotifyService: SpotifyServicing {
                 rawDuration: 215_000
             ),
             position: 42,
-            positionDate: .now
+            positionDate: .now,
+            volume: 65
         ),
         authorization: SpotifyAuthorization = .granted
     ) {
@@ -441,5 +483,6 @@ final class FakeSpotifyService: SpotifyServicing {
         playback.positionDate = .now
     }
     func setRepeating(_ on: Bool) async { playback.repeating = on }
+    func setVolume(_ volume: Int) { playback.volume = min(max(volume, 0), 100) }
 }
 #endif

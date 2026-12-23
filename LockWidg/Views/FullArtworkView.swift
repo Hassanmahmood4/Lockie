@@ -60,10 +60,8 @@ struct FullPlayerControls: View {
             }
             .modifier(PausedContent())
 
-            ProgressRow(spotify: spotify, scale: scale, tint: tint)
+            PlayerControls(spotify: spotify, scale: scale, symbolSize: 20, tint: tint)
                 .padding(.top, 6 * scale)
-
-            TransportControls(spotify: spotify, scale: scale, symbolSize: 20, showsRepeat: true, tint: tint)
         }
         .modifier(PanelContentFade())
         .padding(.horizontal, 20 * scale)

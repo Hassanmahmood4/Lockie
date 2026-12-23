@@ -53,14 +53,9 @@ struct CompactPlayer: View {
                 .modifier(PausedContent())
             }
 
-            Group {
-                ProgressRow(spotify: spotify, scale: scale, tint: tint)
-                    .padding(.top, 6 * scale)
-
-                TransportControls(spotify: spotify, scale: scale, symbolSize: 17, showsRepeat: true, tint: tint)
-                    .padding(.top, 2 * scale)
-            }
-            .modifier(PanelContentFade())
+            PlayerControls(spotify: spotify, scale: scale, symbolSize: 17, spacing: 2 * scale, tint: tint)
+                .padding(.top, 6 * scale)
+                .modifier(PanelContentFade())
         }
         .padding(.horizontal, 16 * scale)
         .padding(.vertical, 14 * scale)

@@ -32,6 +32,24 @@ struct ProgressDragTests {
         #expect(abs(spotify.playback.position / duration - 0.75) < 0.03)
     }
 
+    @Test func draggingTheVolumeBarSetsTheVolume() async throws {
+        let spotify = FakeSpotifyService()
+        let window = UnfocusedWindow(contentRect: NSRect(x: -2000, y: -2000, width: 308, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: VolumeRow(spotify: spotify, scale: 1, tint: .white, dragFraction: .constant(nil)).frame(width: 308, height: 40))
+        window.orderFrontRegardless()
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(200))
+
+        // Follows the mouse before it is let go.
+        try send(.leftMouseDown, x: 104, to: window)
+        #expect(spotify.playback.volume == 25)
+        try send(.leftMouseDragged, x: 154, to: window)
+        #expect(spotify.playback.volume == 50)
+        try send(.leftMouseUp, x: 20, to: window)
+        #expect(spotify.playback.volume == 0)
+    }
+
     /// The whole view, in a window that could take focus but never does, as
     /// on the lock screen. The first press must already count.
     @Test(arguments: [PlayerLayout.compact, .full], [SpotifyPlayerState.playing, .paused])

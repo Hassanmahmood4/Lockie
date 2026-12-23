@@ -1,6 +1,99 @@
 import AppKit
 import SwiftUI
 
+/// The lower part of both players: the progress bar, or the volume bar for a
+/// few seconds after the speaker button is pressed, and the buttons.
+struct PlayerControls: View {
+    let spotify: any SpotifyServicing
+    let scale: CGFloat
+    let symbolSize: CGFloat
+    var spacing: CGFloat = 0
+    let tint: Color
+
+    @State private var showsVolume = false
+    @State private var volumeDrag: Double?
+
+    /// Changes with every use, which starts the time again.
+    private struct Activity: Equatable {
+        let shown: Bool
+        let dragging: Bool
+        let volume: Int?
+    }
+
+    var body: some View {
+        let volume = spotify.playback.volume
+
+        VStack(spacing: spacing) {
+            ZStack {
+                if showsVolume, volume != nil {
+                    VolumeRow(spotify: spotify, scale: scale, tint: tint, dragFraction: $volumeDrag)
+                        .transition(.opacity)
+                } else {
+                    ProgressRow(spotify: spotify, scale: scale, tint: tint)
+                        .transition(.opacity)
+                }
+            }
+            TransportControls(spotify: spotify, scale: scale, symbolSize: symbolSize, tint: tint, showsVolume: $showsVolume)
+        }
+        .animation(.easeOut(duration: 0.2), value: showsVolume)
+        .task(id: Activity(shown: showsVolume, dragging: volumeDrag != nil, volume: volume)) {
+            guard showsVolume, volumeDrag == nil else { return }
+            try? await Task.sleep(for: .seconds(4), tolerance: .seconds(0.5))
+            if !Task.isCancelled { showsVolume = false }
+        }
+    }
+}
+
+/// Spotify's own volume, laid out like the progress row.
+struct VolumeRow: View {
+    let spotify: any SpotifyServicing
+    let scale: CGFloat
+    let tint: Color
+    @Binding var dragFraction: Double?
+
+    var body: some View {
+        let volume = spotify.playback.volume ?? 0
+
+        HStack(spacing: 10 * scale) {
+            Image(systemName: "speaker.fill")
+                .frame(width: 44 * scale, alignment: .leading)
+            ProgressBar(
+                fraction: Double(volume) / 100,
+                scale: scale,
+                tint: tint,
+                label: "Volume",
+                // Heard while dragging, unlike a seek.
+                dragFraction: Binding(
+                    get: { dragFraction },
+                    set: { value in
+                        dragFraction = value
+                        if let value { set(value) }
+                    }
+                ),
+                onSeek: set
+            )
+            Text("\(volume)%")
+                .frame(width: 44 * scale, alignment: .trailing)
+        }
+        .font(.system(size: 12 * scale, weight: .medium))
+        .monospacedDigit()
+        .foregroundStyle(.secondary)
+    }
+
+    private func set(_ fraction: Double) {
+        spotify.setVolume(Int((fraction * 100).rounded()))
+    }
+
+    static func symbol(for volume: Int?) -> String {
+        switch volume ?? 100 {
+        case ...0: "speaker.slash.fill"
+        case ..<34: "speaker.wave.1.fill"
+        case ..<67: "speaker.wave.2.fill"
+        default: "speaker.wave.3.fill"
+        }
+    }
+}
+
 /// Elapsed time, a progress bar that seeks when dragged, and remaining time.
 struct ProgressRow: View {
     let spotify: any SpotifyServicing
@@ -70,6 +163,7 @@ private struct ProgressBar: View {
     let fraction: Double
     let scale: CGFloat
     let tint: Color
+    var label = "Playback position"
     @Binding var dragFraction: Double?
     let onSeek: (Double) -> Void
 
@@ -109,7 +203,7 @@ private struct ProgressBar: View {
         }
         .frame(height: 20 * scale)
         .accessibilityElement()
-        .accessibilityLabel("Playback position")
+        .accessibilityLabel(label)
         .accessibilityValue("\(Int(fraction * 100)) percent")
     }
 }
@@ -151,25 +245,21 @@ private struct BarDragArea: NSViewRepresentable {
     }
 }
 
-/// Previous, play/pause and next.
+/// Volume, previous, play/pause, next and loop. The outer two are the same
+/// width, so the main three stay centred.
 struct TransportControls: View {
     let spotify: any SpotifyServicing
     let scale: CGFloat
     var symbolSize: CGFloat = 24
-    /// Adds a loop button at the right, tinted when on. The three main
-    /// buttons stay centred.
-    var showsRepeat = false
     var tint: Color? = nil
+    @Binding var showsVolume: Bool
 
     var body: some View {
         let isPlaying = spotify.playback.state == .playing
 
         HStack(spacing: 0) {
-            if showsRepeat {
-                // Balances the loop button, so the main buttons stay centred.
-                Color.clear.frame(width: 44 * scale, height: 44 * scale)
-                Spacer(minLength: 0)
-            }
+            volumeButton
+            Spacer(minLength: 0)
             HStack(spacing: 40 * scale) {
                 button("Previous", symbol: "backward.fill") { await spotify.previousTrack() }
                 button(isPlaying ? "Pause" : "Play", symbol: isPlaying ? "pause.fill" : "play.fill", large: true) {
@@ -179,12 +269,25 @@ struct TransportControls: View {
                 .animation(.smooth(duration: 0.3), value: isPlaying)
                 button("Next", symbol: "forward.fill") { await spotify.nextTrack() }
             }
-            if showsRepeat {
-                Spacer(minLength: 0)
-                repeatButton
-            }
+            Spacer(minLength: 0)
+            repeatButton
         }
         .foregroundStyle(.primary)
+    }
+
+    private var volumeButton: some View {
+        let volume = spotify.playback.volume
+        return Button(showsVolume ? "Hide Volume" : "Show Volume", systemImage: VolumeRow.symbol(for: volume)) {
+            showsVolume.toggle()
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.plain)
+        .font(.system(size: symbolSize * scale * 0.82, weight: .semibold))
+        .foregroundStyle(showsVolume ? AnyShapeStyle(tint ?? .white) : AnyShapeStyle(.secondary))
+        .frame(width: 44 * scale, height: 44 * scale)
+        .contentShape(Rectangle())
+        .disabled(volume == nil)
+        .accessibilityValue(volume.map { "\($0) percent" } ?? "Not available")
     }
 
     private var repeatButton: some View {
