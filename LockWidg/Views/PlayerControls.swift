@@ -13,22 +13,23 @@ struct PlayerControls: View {
         VStack(spacing: 1 * scale) {
             ProgressRow(spotify: spotify, scale: scale, tint: tint)
             TransportControls(spotify: spotify, scale: scale, symbolSize: symbolSize, tint: tint)
-            VolumeRow(service: volume, scale: scale)
+            VolumeRow(service: volume, spotify: spotify, scale: scale)
         }
     }
 }
 
-/// The Mac's volume, lined up with the progress bar. It moves with the
-/// keyboard's volume keys. Always white, so it
-/// is not mistaken for the song's position.
+/// How loud the music is: the Mac's volume times Spotify's own. It moves with
+/// the keyboard's volume keys and with Spotify's slider on another device.
+/// Always white, so it is not mistaken for the song's position.
 struct VolumeRow: View {
     let service: any VolumeServicing
+    let spotify: any SpotifyServicing
     let scale: CGFloat
 
     @State private var dragFraction: Double?
 
     var body: some View {
-        let volume = service.volume
+        let volume = Self.loudness(mac: service.volume, spotify: spotify.volume)
 
         HStack(spacing: 10 * scale) {
             Image(systemName: volume == 0 ? "speaker.slash.fill" : "speaker.fill")
@@ -46,10 +47,10 @@ struct VolumeRow: View {
                     get: { dragFraction },
                     set: { value in
                         dragFraction = value
-                        if let value { service.setVolume(value) }
+                        if let value { setVolume(value) }
                     }
                 ),
-                onSeek: { service.setVolume($0) }
+                onSeek: { setVolume($0) }
             )
             Image(systemName: "speaker.wave.3.fill")
                 .frame(width: 44 * scale, alignment: .trailing)
@@ -58,6 +59,17 @@ struct VolumeRow: View {
         .foregroundStyle(.secondary)
         .disabled(volume == nil)
         .opacity(volume == nil ? 0.4 : 1)
+    }
+
+    static func loudness(mac: Double?, spotify: Double?) -> Double? {
+        mac.map { $0 * (spotify ?? 1) }
+    }
+
+    /// The Mac's volume takes over. It is set first, so the music never gets
+    /// louder than the bar shows.
+    private func setVolume(_ value: Double) {
+        service.setVolume(value)
+        spotify.useFullVolume()
     }
 }
 

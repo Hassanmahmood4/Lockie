@@ -143,3 +143,33 @@ struct ArtworkCacheTests {
         #expect(newest == Data(repeating: 3, count: 1000))
     }
 }
+
+struct SpotifyPulseTests {
+    private func list(_ values: [NSAppleEventDescriptor]) -> NSAppleEventDescriptor {
+        let list = NSAppleEventDescriptor.list()
+        for (index, value) in values.enumerated() { list.insert(value, at: index + 1) }
+        return list
+    }
+
+    @Test func readsPositionAndVolume() {
+        let pulse = SpotifyPulse(descriptor: list([.init(double: 76.3), .init(int32: 45)]))
+        #expect(pulse?.position == 76.3)
+        #expect(pulse?.volume == 0.45)
+        #expect(SpotifyPulse(descriptor: .list()) == nil)
+        #expect(SpotifySnapshot.volume(.init(int32: -1)) == nil)
+    }
+
+    @Test func noticesDraggingOnAnotherDevice() {
+        let now = Date(timeIntervalSince1970: 1000)
+        let playback = SpotifyPlayback(state: .playing, track: nil, position: 100, positionDate: now)
+        #expect(!playback.isOff(from: 105.4, at: now + 5))
+        #expect(playback.isOff(from: 40, at: now + 5))
+        #expect(playback.isOff(from: 160, at: now + 5))
+    }
+
+    @MainActor @Test func loudnessCombinesBothVolumes() {
+        #expect(VolumeRow.loudness(mac: 0.5, spotify: 0.5) == 0.25)
+        #expect(VolumeRow.loudness(mac: 0.5, spotify: nil) == 0.5)
+        #expect(VolumeRow.loudness(mac: nil, spotify: 1) == nil)
+    }
+}

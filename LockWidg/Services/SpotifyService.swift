@@ -14,6 +14,9 @@ protocol SpotifyServicing: AnyObject, Observable {
     var artworkTint: Color? { get }
     /// The cover's dominant colour, for the progress bar, waveform and loop.
     var artworkAccent: Color? { get }
+    /// Spotify's own volume, 0 to 1, which other devices change. It is
+    /// separate from the Mac's. Nil when unknown.
+    var volume: Double? { get }
 
     /// Call while a view shows Spotify. Listening and polling run only
     /// between the first begin and the last end.
@@ -27,6 +30,8 @@ protocol SpotifyServicing: AnyObject, Observable {
     /// Moves at once; Spotify follows.
     func seek(to seconds: TimeInterval)
     func setRepeating(_ on: Bool) async
+    /// Puts Spotify's own volume at its highest, so the Mac's decides alone.
+    func useFullVolume()
 }
 
 /// Controls the Spotify desktop app through Apple Events.
@@ -44,6 +49,7 @@ final class SpotifyService: SpotifyServicing {
     private(set) var artwork: NSImage?
     private(set) var artworkTint: Color?
     private(set) var artworkAccent: Color?
+    private(set) var volume: Double?
 
     @ObservationIgnored private let runner = AppleScriptRunner()
     @ObservationIgnored private let artworkCache = ArtworkCache()
@@ -51,7 +57,7 @@ final class SpotifyService: SpotifyServicing {
 
     @ObservationIgnored private var expectedSeek: ExpectedSeek?
     @ObservationIgnored private var observerCount = 0
-    @ObservationIgnored private var distributedObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var changeReceiver: SpotifyChangeReceiver?
     @ObservationIgnored private var workspaceObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var isSyncing = false
@@ -61,6 +67,8 @@ final class SpotifyService: SpotifyServicing {
     @ObservationIgnored private var expectedState: (state: SpotifyPlayerState, until: Date)?
     /// The same, for the repeat switch.
     @ObservationIgnored private var expectedRepeat: (on: Bool, until: Date)?
+    /// Set after `useFullVolume`, while Spotify may still report the old one.
+    @ObservationIgnored private var fullVolumeUntil: Date?
     @ObservationIgnored private var needsResync = false
     @ObservationIgnored private var artworkURL: URL?
     @ObservationIgnored private let defaults: UserDefaults
@@ -82,11 +90,7 @@ final class SpotifyService: SpotifyServicing {
         observerCount += 1
         guard observerCount == 1 else { return }
 
-        distributedObserver = DistributedNotificationCenter.default().addObserver(
-            forName: .init("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleSync() }
-        }
+        changeReceiver = SpotifyChangeReceiver { [weak self] in self?.scheduleSync() }
 
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
@@ -98,11 +102,20 @@ final class SpotifyService: SpotifyServicing {
         }
 
         pollTask = Task { [weak self] in
+            var lastSync = ContinuousClock.now
             while !Task.isCancelled {
-                let interval: Duration = PowerSource.prefersSaving ? .seconds(10) : .seconds(5)
-                try? await Task.sleep(for: interval, tolerance: .seconds(1))
+                let saving = PowerSource.prefersSaving
+                let full: Duration = saving ? .seconds(10) : .seconds(5)
+                let playing = self?.playback.state == .playing
+                let interval: Duration = playing ? .seconds(saving ? 2 : 1) : full
+                try? await Task.sleep(for: interval, tolerance: interval / 5)
                 guard !Task.isCancelled else { return }
-                await self?.sync()
+                if playing, ContinuousClock.now - lastSync < full {
+                    await self?.checkPulse()
+                } else {
+                    await self?.sync()
+                    lastSync = .now
+                }
             }
         }
 
@@ -113,10 +126,7 @@ final class SpotifyService: SpotifyServicing {
         observerCount = max(0, observerCount - 1)
         guard observerCount == 0 else { return }
 
-        if let distributedObserver {
-            DistributedNotificationCenter.default().removeObserver(distributedObserver)
-        }
-        distributedObserver = nil
+        changeReceiver = nil
         workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
         workspaceObservers.removeAll()
         pollTask?.cancel()
@@ -167,8 +177,27 @@ final class SpotifyService: SpotifyServicing {
         } while needsResync
     }
 
+    /// Spotify announces new songs, play and pause, but not dragging or volume
+    /// changes, from this Mac or another device. This small script finds them.
+    private func checkPulse() async {
+        guard !isSyncing, canControl else { return }
+        guard let pulse = try? await runner.run(Self.pulseScript, transform: SpotifyPulse.init(descriptor:)) else { return }
+        applyVolume(pulse.volume)
+        // A full reading, as the song may have changed too.
+        if playback.state == .playing, playback.isOff(from: pulse.position, at: .now) { await sync() }
+    }
+
+    private func applyVolume(_ newVolume: Double?) {
+        if let until = fullVolumeUntil {
+            if Date.now <= until, let newVolume, newVolume < 0.99 { return }
+            fullVolumeUntil = nil
+        }
+        if volume != newVolume { volume = newVolume }
+    }
+
     private func syncOnce() async {
         guard Self.isRunning else {
+            applyVolume(nil)
             apply(.notRunning)
             return
         }
@@ -183,6 +212,7 @@ final class SpotifyService: SpotifyServicing {
                 return
             }
             setAuthorization(.granted)
+            applyVolume(snapshot.volume)
             apply(SpotifyPlayback(
                 state: snapshot.state,
                 track: snapshot.track,
@@ -305,6 +335,15 @@ final class SpotifyService: SpotifyServicing {
         await command(Self.timed("tell application id \"com.spotify.client\" to set repeating to \(on)"))
     }
 
+    func useFullVolume() {
+        guard canControl, let current = volume, current < 0.99 else { return }
+        volume = 1
+        fullVolumeUntil = .now + 2
+        Task {
+            await command(Self.timed("tell application id \"com.spotify.client\" to set sound volume to 100"))
+        }
+    }
+
     private var canControl: Bool {
         Self.isRunning && authorization == .granted
     }
@@ -325,6 +364,8 @@ final class SpotifyService: SpotifyServicing {
     tell application id "com.spotify.client" to return (player state as string)
     """
 
+    private static let pulseScript = timed("tell application id \"com.spotify.client\" to return {player position, sound volume}")
+
     /// Every field has its own `try`, so one missing value never hides the rest.
     /// The timeout keeps an unresponsive Spotify from blocking later scripts.
     private static let statusScript = """
@@ -339,6 +380,10 @@ final class SpotifyService: SpotifyServicing {
         set trackDuration to 0
         set trackID to ""
         set isRepeating to false
+        set soundVolume to -1
+        try
+            set soundVolume to sound volume
+        end try
         try
             set isRepeating to repeating
         end try
@@ -366,7 +411,7 @@ final class SpotifyService: SpotifyServicing {
         try
             set trackID to id of current track
         end try
-        return {playerState, playerPosition, trackName, trackArtist, trackAlbum, trackArtwork, trackDuration, trackID, isRepeating}
+        return {playerState, playerPosition, trackName, trackArtist, trackAlbum, trackArtwork, trackDuration, trackID, isRepeating, soundVolume}
     end tell
     end timeout
     """
@@ -380,6 +425,32 @@ final class SpotifyService: SpotifyServicing {
             NSWorkspace.shared.open(url)
         }
     }
+}
+
+/// Receives Spotify's undocumented change notification.
+///
+/// macOS holds back ordinary distributed notifications for inactive apps, and
+/// LockWidg is never the active app. Only the selector-based API can ask for
+/// immediate delivery.
+@MainActor
+private final class SpotifyChangeReceiver: NSObject {
+    private let changed: () -> Void
+
+    init(changed: @escaping () -> Void) {
+        self.changed = changed
+        super.init()
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(playbackChanged),
+            name: .init("com.spotify.client.PlaybackStateChanged"), object: nil, suspensionBehavior: .deliverImmediately
+        )
+    }
+
+    isolated deinit {
+        DistributedNotificationCenter.default().removeObserver(self)
+    }
+
+    // Distributed notifications arrive on the main thread.
+    @objc private func playbackChanged() { changed() }
 }
 
 /// A seek Spotify may not have carried out yet.
@@ -404,6 +475,7 @@ final class FakeSpotifyService: SpotifyServicing {
     var artwork: NSImage?
     var artworkTint: Color? = Color(red: 0.85, green: 0.92, blue: 1.0)
     var artworkAccent: Color? = Color(red: 0.3, green: 0.6, blue: 1.0)
+    var volume: Double? = 1
 
     init(
         playback: SpotifyPlayback = SpotifyPlayback(
@@ -441,5 +513,6 @@ final class FakeSpotifyService: SpotifyServicing {
         playback.positionDate = .now
     }
     func setRepeating(_ on: Bool) async { playback.repeating = on }
+    func useFullVolume() { volume = 1 }
 }
 #endif
