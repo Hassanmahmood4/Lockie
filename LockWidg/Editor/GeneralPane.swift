@@ -11,15 +11,8 @@ struct GeneralPane: View {
         Form {
             Section("Lock Screen") {
                 Toggle("Show on the lock screen", isOn: $settings.showOnLockScreen)
-                Picker("Keep the lock screen on", selection: $settings.lockScreenMinutes) {
-                    ForEach(AppSettings.lockScreenChoices, id: \.self) { minutes in
-                        Text(Self.lockScreenTitle(minutes)).tag(minutes)
-                    }
-                }
-                .disabled(!settings.showOnLockScreen)
-                Text("The display turns off after this long without input. Longer times use more battery.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                DisplayTimeRows(settings: settings, hasBattery: services.battery.hasBattery)
+                    .disabled(!settings.showOnLockScreen)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("macOS shows its own large clock on the lock screen. Turn it off so the two clocks do not overlap: in System Settings, search for \"large clock\" and set Show large clock to Never.")
                         .font(.callout)
@@ -38,7 +31,7 @@ struct GeneralPane: View {
                 }
                 ScreenSaverPicker()
                 HStack {
-                    Text("When the display turns off on the unlocked Mac, and when a password is needed, are set in macOS.")
+                    Text("When a password is needed after the display turns off is set in macOS.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -92,15 +85,6 @@ struct GeneralPane: View {
         default: "After \(minutes) minutes"
         }
     }
-
-    static func lockScreenTitle(_ minutes: Int) -> String {
-        switch minutes {
-        case 0: "Same as macOS"
-        case 1: "For 1 minute"
-        case 60: "For 1 hour"
-        default: "For \(minutes) minutes"
-        }
-    }
 }
 
 private enum SystemSettingsPage: String {
@@ -111,6 +95,75 @@ private enum SystemSettingsPage: String {
 
     @MainActor func open() {
         if let url = URL(string: rawValue) { NSWorkspace.shared.open(url) }
+    }
+}
+
+/// How long the display stays on, on battery and on the power adapter. Also
+/// changes the matching macOS settings, so System Settings shows the same.
+private struct DisplayTimeRows: View {
+    @Bindable var settings: AppSettings
+    let hasBattery: Bool
+    @State private var macOS: DisplaySleepSettings
+
+    init(settings: AppSettings, hasBattery: Bool) {
+        self.settings = settings
+        self.hasBattery = hasBattery
+        _macOS = State(initialValue: DisplaySleepSettings(settings: settings))
+    }
+
+    private var batteryChoices: [Int] {
+        // Keep an earlier choice that is no longer in the list.
+        Set(AppSettings.batteryChoices + [settings.batteryMinutes]).sorted()
+    }
+
+    var body: some View {
+        Group {
+            if hasBattery {
+                Toggle("On battery, turn the display off", isOn: $settings.turnsOffOnBattery)
+                if settings.turnsOffOnBattery {
+                    Picker("Turn display off", selection: $settings.batteryMinutes) {
+                        ForEach(batteryChoices, id: \.self) { minutes in
+                            Text(GeneralPane.idleTitle(minutes)).tag(minutes)
+                        }
+                    }
+                }
+            }
+            Toggle("On power adapter, keep the display on", isOn: $settings.staysOnWithAdapter)
+            if settings.staysOnWithAdapter {
+                Picker("Turn on the lock screen", selection: $settings.adapterLockMinutes) {
+                    ForEach(AppSettings.adapterLockChoices, id: \.self) { minutes in
+                        Text(minutes == 0 ? "Only when I lock the Mac" : GeneralPane.idleTitle(minutes)).tag(minutes)
+                    }
+                }
+                .disabled(!ScreenLock.isAvailable)
+            }
+        }
+        .disabled(macOS.isApplying)
+        .onChange(of: settings.turnsOffOnBattery) { apply() }
+        .onChange(of: settings.batteryMinutes) { apply() }
+        .onChange(of: settings.staysOnWithAdapter) { apply() }
+        .task { await macOS.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await macOS.refresh() }
+        }
+
+        if macOS.pending != DisplaySleepSettings.Times(), !macOS.isApplying {
+            HStack {
+                Text("System Settings still has a different display time. Changing it needs your Mac's password.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Update System Settings…") { apply() }
+            }
+        } else {
+            Text("These times are also set in System Settings under Lock Screen, so they apply while the Mac is unlocked too. macOS asks for your password to change them.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func apply() {
+        Task { await macOS.apply() }
     }
 }
 

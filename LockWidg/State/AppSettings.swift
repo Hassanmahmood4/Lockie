@@ -42,9 +42,35 @@ final class AppSettings {
         didSet { defaults.set(showOnLockScreen, forKey: Keys.showOnLockScreen) }
     }
 
-    /// Minutes the display stays on at the lock screen. 0 leaves it to macOS.
-    var lockScreenMinutes: Int {
-        didSet { defaults.set(lockScreenMinutes, forKey: Keys.lockScreenMinutes) }
+    /// On battery, turn the display off after `batteryMinutes` on the lock
+    /// screen. Off leaves it to macOS.
+    var turnsOffOnBattery: Bool {
+        didSet { defaults.set(turnsOffOnBattery, forKey: Keys.turnsOffOnBattery) }
+    }
+
+    var batteryMinutes: Int {
+        didSet { defaults.set(batteryMinutes, forKey: Keys.batteryMinutes) }
+    }
+
+    /// On the power adapter, never turn the display off on the lock screen.
+    var staysOnWithAdapter: Bool {
+        didSet { defaults.set(staysOnWithAdapter, forKey: Keys.staysOnWithAdapter) }
+    }
+
+    /// Minutes without input before the Mac locks on the power adapter, while
+    /// `staysOnWithAdapter` is on. 0 never locks by itself.
+    var adapterLockMinutes: Int {
+        didSet { defaults.set(adapterLockMinutes, forKey: Keys.adapterLockMinutes) }
+    }
+
+    /// The macOS display times from before LockWidg changed them, to put back
+    /// when the options above are turned off. Nil when LockWidg changed nothing.
+    var originalBatteryDisplaySleep: Int? {
+        didSet { defaults.set(originalBatteryDisplaySleep, forKey: Keys.originalBatteryDisplaySleep) }
+    }
+
+    var originalAdapterDisplaySleep: Int? {
+        didSet { defaults.set(originalAdapterDisplaySleep, forKey: Keys.originalAdapterDisplaySleep) }
     }
 
     /// Minutes without input before the view opens. 0 is off.
@@ -62,12 +88,21 @@ final class AppSettings {
     }
 
     static let idleChoices = [0, 1, 2, 5, 10, 15, 30]
-    static let lockScreenChoices = [0, 1, 2, 5, 10, 15, 30, 60]
+    /// The times System Settings offers too, so it can show them.
+    static let batteryChoices = [1, 2, 3, 5, 10, 20, 30, 60]
+    static let adapterLockChoices = [0, 1, 2, 3, 5, 10, 20, 30, 60]
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         showOnLockScreen = defaults.object(forKey: Keys.showOnLockScreen) as? Bool ?? true
-        lockScreenMinutes = defaults.integer(forKey: Keys.lockScreenMinutes)
+        // Before the battery and adapter options there was one time for both.
+        let oldMinutes = defaults.integer(forKey: Keys.lockScreenMinutes)
+        turnsOffOnBattery = defaults.object(forKey: Keys.turnsOffOnBattery) as? Bool ?? (oldMinutes > 0)
+        batteryMinutes = defaults.object(forKey: Keys.batteryMinutes) as? Int ?? (oldMinutes > 0 ? oldMinutes : 2)
+        staysOnWithAdapter = defaults.bool(forKey: Keys.staysOnWithAdapter)
+        adapterLockMinutes = defaults.integer(forKey: Keys.adapterLockMinutes)
+        originalBatteryDisplaySleep = defaults.object(forKey: Keys.originalBatteryDisplaySleep) as? Int
+        originalAdapterDisplaySleep = defaults.object(forKey: Keys.originalAdapterDisplaySleep) as? Int
         idleStartMinutes = defaults.integer(forKey: Keys.idleStartMinutes)
         shortcut = Self.load(GlobalShortcut.Combo.self, key: Keys.shortcut, defaults: defaults) ?? .standard
         hasLaunchedBefore = defaults.bool(forKey: Keys.hasLaunchedBefore)
@@ -115,6 +150,12 @@ final class AppSettings {
         static let temperatureUnit = "temperatureUnit"
         static let showOnLockScreen = "showOnLockScreen"
         static let lockScreenMinutes = "lockScreenMinutes"
+        static let turnsOffOnBattery = "turnsOffOnBattery"
+        static let batteryMinutes = "batteryMinutes"
+        static let staysOnWithAdapter = "staysOnWithAdapter"
+        static let adapterLockMinutes = "adapterLockMinutes"
+        static let originalBatteryDisplaySleep = "originalBatteryDisplaySleep"
+        static let originalAdapterDisplaySleep = "originalAdapterDisplaySleep"
         static let idleStartMinutes = "idleStartMinutes"
         static let shortcut = "shortcut"
         static let hasLaunchedBefore = "hasLaunchedBefore"

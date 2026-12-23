@@ -1,24 +1,30 @@
 import AppKit
 import OSLog
 
-/// Keeps the display on for a chosen time on the lock screen, then turns it
-/// off. Any key press, click or mouse movement starts the time again.
+/// Decides how long the display stays on at the lock screen: on battery for a
+/// chosen time, on the power adapter for as long as the Mac is locked. Any key
+/// press, click or mouse movement starts the time again.
 ///
 /// Like IdleMonitor, it sleeps until the earliest moment the time could be up
 /// instead of polling. Nothing runs while the display is off.
 @MainActor
 final class LockScreenTimer {
-    private var limit: TimeInterval = 0
+    enum Mode: Equatable, Sendable {
+        case leaveToMacOS
+        case stayOn
+        case turnOff(after: TimeInterval)
+    }
+
+    private var mode = Mode.leaveToMacOS
     private var task: Task<Void, Never>?
     private var activity: (any NSObjectProtocol)?
     private var observers: [any NSObjectProtocol] = []
     private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "LockScreenTimer")
 
-    /// Call when the Mac locks. 0 minutes leaves the display to macOS.
-    func start(minutes: Int) {
+    /// Call when the Mac locks.
+    func start(_ mode: Mode) {
         stop()
-        guard minutes > 0 else { return }
-        limit = TimeInterval(minutes * 60)
+        self.mode = mode
         let center = NSWorkspace.shared.notificationCenter
         observers = [
             center.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
@@ -29,6 +35,15 @@ final class LockScreenTimer {
             },
         ]
         hold()
+    }
+
+    /// Call when the adapter is connected or disconnected while locked. The
+    /// time starts again from that moment.
+    func change(to mode: Mode) {
+        guard mode != self.mode else { return }
+        self.mode = mode
+        // With the display off, waking it starts the time.
+        if CGDisplayIsAsleep(CGMainDisplayID()) == 0 { hold() }
     }
 
     /// Call when the Mac unlocks.
@@ -46,12 +61,14 @@ final class LockScreenTimer {
 
     private func hold() {
         release()
+        guard mode != .leaveToMacOS else { return }
         activity = ProcessInfo.processInfo.beginActivity(
             options: [.idleDisplaySleepDisabled],
-            reason: "Keeping the lock screen on for the chosen time"
+            reason: "Keeping the lock screen on"
         )
+        guard case .turnOff(let limit) = mode else { return }
         let start = ContinuousClock.now
-        task = Task { [weak self, limit] in
+        task = Task { [weak self] in
             while !Task.isCancelled {
                 let elapsed = (ContinuousClock.now - start) / .seconds(1)
                 let left = Self.remaining(limit: limit, sinceStart: elapsed, idle: IdleMonitor.secondsIdle())

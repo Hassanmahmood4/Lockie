@@ -20,6 +20,9 @@ final class LockScreenHost {
     /// Called when the Mac locks, before the window appears.
     var onLock: (() -> Void)?
 
+    /// Called when the Mac unlocks, after the window is gone.
+    var onUnlock: (() -> Void)?
+
     init(services: AmbientServices) {
         self.services = services
     }
@@ -41,6 +44,7 @@ final class LockScreenHost {
 
     private func screenUnlocked() {
         remove()
+        onUnlock?()
     }
 
     private func show() {
@@ -51,8 +55,29 @@ final class LockScreenHost {
         controller.window?.isReleasedWhenClosed = false
         self.controller = controller
         services.beginObserving()
-        timer.start(minutes: services.settings.lockScreenMinutes)
+        timer.start(timerMode)
+        watchPowerSource()
         logger.info("Lock screen view shown")
+    }
+
+    private var timerMode: LockScreenTimer.Mode {
+        let settings = services.settings
+        if services.battery.isOnBattery {
+            return settings.turnsOffOnBattery ? .turnOff(after: TimeInterval(settings.batteryMinutes * 60)) : .leaveToMacOS
+        }
+        return settings.staysOnWithAdapter ? .stayOn : .leaveToMacOS
+    }
+
+    private func watchPowerSource() {
+        withObservationTracking {
+            _ = services.battery.isOnBattery
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.controller != nil else { return }
+                self.timer.change(to: self.timerMode)
+                self.watchPowerSource()
+            }
+        }
     }
 
     /// Removes the window as soon as the Mac unlocks.

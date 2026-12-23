@@ -30,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var screenEditor = ScreenEditorController(services: services)
     private lazy var lockScreen = LockScreenHost(services: services)
     private lazy var idleMonitor = IdleMonitor { [weak self] in self?.overlay.show() }
+    private let autoLock = AutoLock()
+    private var isLocked = false
     private var shortcut: GlobalShortcut?
     private var registeredCombo: GlobalShortcut.Combo?
     private let logger = Logger(subsystem: "io.github.hassanmahmood4.lockwidg", category: "App")
@@ -55,13 +57,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.onVisibilityChange = { [weak self] shown in
             guard let self else { return }
             // Idle start only waits while the view is closed.
-            if shown { idleMonitor.stop() } else { idleMonitor.start(minutes: settings.idleStartMinutes) }
+            if shown { idleMonitor.stop() } else { startIdleTimers() }
         }
-        idleMonitor.start(minutes: settings.idleStartMinutes)
+        startIdleTimers()
 
         lockScreen.onLock = { [weak self] in
             // The editor would sit uselessly behind the lock screen.
-            self?.screenEditor.hide()
+            guard let self else { return }
+            screenEditor.hide()
+            isLocked = true
+            idleMonitor.stop()
+            autoLock.stop()
+        }
+        lockScreen.onUnlock = { [weak self] in
+            self?.isLocked = false
+            self?.startIdleTimers()
         }
         lockScreen.start()
         wallpaper.start()
@@ -173,19 +183,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Waits for idle time while unlocked. Locked, neither has anything to do.
+    private func startIdleTimers() {
+        guard !isLocked else { return }
+        if !overlay.isShown { idleMonitor.start(minutes: settings.idleStartMinutes) }
+        let locks = settings.showOnLockScreen && settings.staysOnWithAdapter
+        autoLock.start(minutes: locks ? settings.adapterLockMinutes : 0)
+    }
+
     private func watchSettings() {
         withObservationTracking {
             _ = settings.shortcut
             _ = settings.idleStartMinutes
             _ = settings.showOnLockScreen
+            _ = settings.staysOnWithAdapter
+            _ = settings.adapterLockMinutes
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 if !self.settings.showOnLockScreen { self.lockScreen.remove() }
                 self.registerShortcut()
-                if !self.overlay.isShown {
-                    self.idleMonitor.start(minutes: self.settings.idleStartMinutes)
-                }
+                self.startIdleTimers()
                 self.watchSettings()
             }
         }

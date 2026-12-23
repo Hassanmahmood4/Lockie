@@ -102,3 +102,67 @@ struct LockScreenTimerTests {
         #expect(LockScreenTimer.remaining(limit: 300, sinceStart: 290, idle: 10) == 290)
     }
 }
+
+struct DisplaySleepTests {
+    @Test func readsBothTimes() {
+        let output = """
+        Battery Power:
+         displaysleep         5
+         sleep                1
+        AC Power:
+         sleep                1
+         displaysleep         10
+        """
+        #expect(DisplaySleepSettings.parse(output) == .init(battery: 5, adapter: 10))
+        #expect(DisplaySleepSettings.parse("AC Power:\n displaysleep 0") == .init(battery: nil, adapter: 0))
+    }
+
+    @Test func changesOnlyWhatDiffers() {
+        #expect(DisplaySleepSettings.change(enabled: true, wanted: 2, system: 5, original: nil) == 2)
+        #expect(DisplaySleepSettings.change(enabled: true, wanted: 2, system: 2, original: 5) == nil)
+        #expect(DisplaySleepSettings.change(enabled: true, wanted: 2, system: nil, original: nil) == nil)
+    }
+
+    @Test func turningOffPutsTheOriginalBack() {
+        #expect(DisplaySleepSettings.change(enabled: false, wanted: 0, system: 0, original: 10) == 10)
+        // Changed in System Settings since: leave it alone.
+        #expect(DisplaySleepSettings.change(enabled: false, wanted: 0, system: 20, original: 10) == nil)
+        #expect(DisplaySleepSettings.change(enabled: false, wanted: 0, system: 0, original: nil) == nil)
+    }
+
+    @Test func scriptCompiles() {
+        let script = NSAppleScript(source: DisplaySleepSettings.script(for: .init(battery: 2, adapter: 0)))
+        var error: NSDictionary?
+        #expect(script?.compileAndReturnError(&error) == true)
+        #expect(error == nil)
+    }
+
+    @MainActor @Test func oldSingleTimeBecomesTheBatteryTime() throws {
+        let name = "DisplaySleepTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(!AppSettings(defaults: defaults).turnsOffOnBattery)
+        defaults.set(15, forKey: "lockScreenMinutes")
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.turnsOffOnBattery)
+        #expect(settings.batteryMinutes == 15)
+        settings.originalAdapterDisplaySleep = 10
+        #expect(AppSettings(defaults: defaults).originalAdapterDisplaySleep == 10)
+        settings.originalAdapterDisplaySleep = nil
+        #expect(AppSettings(defaults: defaults).originalAdapterDisplaySleep == nil)
+    }
+}
+
+struct DisplayHoldsTests {
+    @Test func onlyOtherAppsKeepingTheDisplayOnCount() {
+        let video: [String: Any] = ["AssertType": "PreventUserIdleDisplaySleep", "AssertLevel": 255]
+        let music: [String: Any] = ["AssertType": "PreventUserIdleSystemSleep", "AssertLevel": 255]
+        #expect(DisplayHolds.isHeld([7: [music, video]], except: 1))
+        #expect(!DisplayHolds.isHeld([7: [music]], except: 1))
+        #expect(!DisplayHolds.isHeld([1: [video]], except: 1))
+    }
+
+    @Test func lockCallExists() {
+        #expect(ScreenLock.isAvailable)
+    }
+}

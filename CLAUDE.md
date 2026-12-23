@@ -152,7 +152,7 @@ The order from the top is date, time, then weather and battery. Weather shows a 
 
 - `NavigationSplitView` with Small Player, Big View and General in the sidebar.
 - Small Player and Big View show a live preview, a row of clock styles, size, material (Glass or Solid), colour, and switches for weather and battery. They also have Reset and "Edit on Screen" buttons.
-- General: show on the lock screen, how long the lock screen stays on, macOS screen saver time, current wallpaper, links to the macOS Lock Screen and Wallpaper settings, open at login, idle start time, shortcut, city, temperature unit, and the Open-Meteo credit.
+- General: show on the lock screen, display times on battery and on the power adapter, macOS screen saver time, current wallpaper, links to the macOS Lock Screen and Wallpaper settings, open at login, idle start time, shortcut, city, temperature unit, and the Open-Meteo credit.
 - Follow the system light or dark appearance.
 
 ### On-screen editor
@@ -193,7 +193,9 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Big View background (user's choice, 2026-12-23): the artwork blurred across the whole screen, on the lock screen too (it hides the login items; typing and Touch ID still work), made once per song from a 640 px copy (sigma 12, about half the earlier blur, at the user's request), scaled 1.15, saturation 1.35, with a radial vignette (0.18 black at the big artwork, 0.55 at the edges). A soft glow of the artwork (2.4 x its side) sits behind the big artwork. Rejected: a flat 160 px blur with an even dim (muddy), wallpaper with glow only, a box cut-out, a bottom fade and an oval.
 - macOS shows its own large clock here. Setup must ask the user to turn it off. On macOS 27.2 "Show large clock" is not on the Lock Screen page; searching System Settings for "large clock" finds it.
 - Remove all lock screen windows as soon as the Mac unlocks.
-- "Keep the lock screen on" (`LockScreenTimer`, off by default) holds the display awake for the chosen time without input, on battery too, then runs `pmset displaysleepnow`, which needs no administrator rights. Changing the display-off times of macOS does need them, so Settings links to the macOS page instead.
+- Display time on the lock screen (user's choice, 2026-12-23) has two options, each with a switch and a dropdown. On battery, `LockScreenTimer` holds the display awake for the chosen time without input, then runs `pmset displaysleepnow`, which needs no administrator rights. On the power adapter, it holds the display on for as long as the Mac is locked, and `AutoLock` can lock the Mac after a chosen idle time, unless another app is keeping the display on (a film or call). Connecting or disconnecting the adapter while locked switches between the two.
+- Those options also set the macOS display times (`DisplaySleepSettings`, `pmset -b` and `-c displaysleep`; the adapter becomes 0, Never), so System Settings shows the same. Only an administrator can change them (`IOPMSetPMPreferences` refuses too, checked on macOS 27.2), so macOS shows its own password prompt. If it is cancelled, Settings shows a button to try again and LockWidg's own timing still works. Turning an option off puts the original time back, unless it was changed in System Settings since.
+- Locking uses `SACLockScreenImmediate` from the private login.framework (undocumented). `ScreenLock` in `AutoLock.swift` is the only code that touches it.
 - The macOS screen saver time is `idleTime` in the current-host `com.apple.screensaver` preferences (undocumented). `ScreenSaverSettings` is the only file that touches it.
 
 ### Liquid Glass
