@@ -61,17 +61,6 @@ final class AppSettings {
         didSet { defaults.set(hasLaunchedBefore, forKey: Keys.hasLaunchedBefore) }
     }
 
-    /// On by default: LockWidg is a normal Dock app.
-    var showInDock: Bool {
-        didSet { defaults.set(showInDock, forKey: Keys.showInDock) }
-    }
-
-    /// Hiding the icon does not stop the app. Opening LockWidg again shows
-    /// Settings, so there is always a way back.
-    var showMenuBarIcon: Bool {
-        didSet { defaults.set(showMenuBarIcon, forKey: Keys.showMenuBarIcon) }
-    }
-
     static let idleChoices = [0, 1, 2, 5, 10, 15, 30]
     static let lockScreenChoices = [0, 1, 2, 5, 10, 15, 30, 60]
 
@@ -82,8 +71,6 @@ final class AppSettings {
         idleStartMinutes = defaults.integer(forKey: Keys.idleStartMinutes)
         shortcut = Self.load(GlobalShortcut.Combo.self, key: Keys.shortcut, defaults: defaults) ?? .standard
         hasLaunchedBefore = defaults.bool(forKey: Keys.hasLaunchedBefore)
-        showInDock = defaults.object(forKey: Keys.showInDock) as? Bool ?? true
-        showMenuBarIcon = defaults.object(forKey: Keys.showMenuBarIcon) as? Bool ?? false
         weatherLocation = Self.load(WeatherLocation.self, key: Keys.weatherLocation, defaults: defaults)
         temperatureUnit = defaults.string(forKey: Keys.temperatureUnit).flatMap(TemperatureUnit.init)
             ?? (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
@@ -131,7 +118,5 @@ final class AppSettings {
         static let idleStartMinutes = "idleStartMinutes"
         static let shortcut = "shortcut"
         static let hasLaunchedBefore = "hasLaunchedBefore"
-        static let showInDock = "showInDock"
-        static let showMenuBarIcon = "showMenuBarIcon"
     }
 }

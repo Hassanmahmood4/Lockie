@@ -50,31 +50,6 @@ struct GeneralPane: View {
                 WallpaperRow(wallpaper: services.wallpaper)
             }
 
-            Section {
-                Toggle("Show in Dock", isOn: $settings.showInDock)
-                Toggle("Show in menu bar", isOn: $settings.showMenuBarIcon)
-            } header: {
-                Text("App")
-            } footer: {
-                if !settings.showMenuBarIcon && !settings.showInDock {
-                    Text("LockWidg keeps running. Use \(settings.shortcut.displayString) to show it, or open LockWidg again to return to Settings.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            Section {
-                HStack {
-                    Text("Quit only sends LockWidg to the background, so the lock screen view keeps working. Open LockWidg again to come back here.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Quit LockWidg Completely", action: actions.quitCompletely)
-                }
-            } header: {
-                Text("Quit")
-            }
-
             Section("Start") {
                 LoginItemToggle()
                 LabeledContent("Shortcut") {

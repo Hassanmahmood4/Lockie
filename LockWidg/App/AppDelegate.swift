@@ -22,8 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         services: services,
         actions: SettingsActions(
             requestSpotifyAccess: { [weak self] in self?.requestSpotifyAccess() },
-            editOnScreen: { [weak self] layout in self?.editOnScreen(layout) },
-            quitCompletely: { [weak self] in self?.quitCompletely() }
+            editOnScreen: { [weak self] layout in self?.editOnScreen(layout) }
         )
     )
     private lazy var screenEditor = ScreenEditorController(services: services)
@@ -44,7 +43,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        applyDockSetting()
         shortcut = GlobalShortcut { [weak self] in
             guard let self, !self.screenEditor.isShown else { return }
             self.overlay.toggle()
@@ -69,15 +67,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !settings.hasLaunchedBefore {
             settings.hasLaunchedBefore = true
             settingsWindow.show(section: .general)
-        } else if settings.showInDock && !launchedAtLogin && !Self.opensDebugView {
-            // Opened by the user, like any Dock app: show a window. Started
-            // at login: stay quiet until the Mac locks or the shortcut is used.
-            // SwiftUI closes windows opened while it is still setting up its
-            // scenes at launch (seen on macOS 27.2), so wait a moment.
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(300))
-                self.settingsWindow.show()
-            }
         }
         logger.info("Launched (at login: \(self.launchedAtLogin, privacy: .public))")
 
@@ -98,57 +87,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
-    /// Opening LockWidg again, from Finder, Spotlight or the Dock, shows
-    /// Settings. This is the way back when the menu bar icon is hidden.
-    /// A development launch that opens a view itself, so Settings does not
-    /// also open and pull macOS back to the desktop Space.
-    private static var opensDebugView: Bool {
-        #if DEBUG
-        let flags = ["--show-overlay", "--show-settings", "--show-editor", "--show-editor-full"]
-        return CommandLine.arguments.contains { flags.contains($0) }
-        #else
-        return false
-        #endif
-    }
-
+    /// Opening LockWidg again, from Finder or Spotlight, shows Settings. This
+    /// is the way back when the menu bar is too full to show the icon.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if isInBackground {
-            isInBackground = false
-            applyDockSetting()
-        }
         showSettings()
         return false
     }
 
     // MARK: Quitting
 
-    /// True after Quit, while LockWidg keeps running with no windows and
-    /// no Dock icon, so the lock screen view still works.
-    private var isInBackground = false
     private var quitsForReal = false
 
-    /// Quit (Cmd+Q, or Quit in the Dock) only sends LockWidg to the
-    /// background. It really quits from "Quit LockWidg Completely", on log
+    /// Cmd+Q in a window only closes LockWidg's windows, so the lock screen
+    /// view keeps working. It really quits from the menu bar icon, on log
     /// out, restart or shut down, or with Force Quit.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if quitsForReal || Self.systemIsEnding { return .terminateNow }
-        moveToBackground()
+        screenEditor.hide()
+        overlay.hide()
+        settingsWindow.close()
         return .terminateCancel
     }
 
     func quitCompletely() {
         quitsForReal = true
         NSApplication.shared.terminate(nil)
-    }
-
-    private func moveToBackground() {
-        isInBackground = true
-        screenEditor.hide()
-        overlay.hide()
-        settingsWindow.close()
-        NSApplication.shared.setActivationPolicy(.accessory)
-        appliedShowInDock = false
-        logger.info("Quit: moved to the background")
     }
 
     /// Log out, restart and shut down send the quit event with a reason.
@@ -160,35 +123,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 ?? event.paramDescriptor(forKeyword: kAEQuitReason)
         else { return false }
         return reason.enumCodeValue != 0
-    }
-
-    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-        let menu = NSMenu()
-        let item = NSMenuItem(title: "Show LockWidg", action: #selector(showOverlayFromMenu), keyEquivalent: "")
-        item.target = self
-        menu.addItem(item)
-        return menu
-    }
-
-    @objc private func showOverlayFromMenu() {
-        showOverlay()
-    }
-
-    private var appliedShowInDock: Bool?
-
-    private func applyDockSetting() {
-        guard !isInBackground else { return }
-        let show = settings.showInDock
-        guard show != appliedShowInDock else { return }
-        let firstTime = appliedShowInDock == nil
-        appliedShowInDock = show
-        if firstTime && show { return } // A normal app is already in the Dock.
-        NSApplication.shared.setActivationPolicy(show ? .regular : .accessory)
-        if !firstTime {
-            // Changing the policy can send the app to the background; keep
-            // Settings in front, since that is where the switch is.
-            settingsWindow.show(section: .general)
-        }
     }
 
     func showOverlay() {
@@ -242,11 +176,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = settings.shortcut
             _ = settings.idleStartMinutes
             _ = settings.showOnLockScreen
-            _ = settings.showInDock
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                self.applyDockSetting()
                 if !self.settings.showOnLockScreen { self.lockScreen.remove() }
                 self.registerShortcut()
                 if !self.overlay.isShown {

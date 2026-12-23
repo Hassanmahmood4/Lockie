@@ -6,21 +6,14 @@ struct LockWidgApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        MenuBarExtra("LockWidg", image: "MenuBarIcon", isInserted: Binding(
-            get: { appDelegate.settings.showMenuBarIcon },
-            set: { appDelegate.settings.showMenuBarIcon = $0 }
-        )) {
+        MenuBarExtra("LockWidg", image: "MenuBarIcon") {
             MenuBarMenu(appDelegate: appDelegate)
         }
         .commands {
-            // The app menu, shown while LockWidg is the active Dock app.
+            // A menu bar app shows no app menu, but its shortcuts still work.
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { appDelegate.showSettings() }
                     .keyboardShortcut(",")
-            }
-            CommandGroup(after: .appSettings) {
-                Button("Show LockWidg") { appDelegate.showOverlay() }
-                    .keyboardShortcut(appDelegate.settings.shortcut.swiftUIShortcut)
             }
         }
     }
@@ -48,7 +41,7 @@ private struct MenuBarMenu: View {
 
         Divider()
 
-        Button("Quit LockWidg Completely") { appDelegate.quitCompletely() }
+        Button("Quit LockWidg") { appDelegate.quitCompletely() }
             .keyboardShortcut("q")
     }
 }

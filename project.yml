@@ -36,7 +36,7 @@ targets:
         CFBundleDisplayName: LockWidg
         CFBundleShortVersionString: "0.1"
         CFBundleVersion: "2"
-        LSUIElement: false
+        LSUIElement: true
         NSAppleEventsUsageDescription: LockWidg controls Spotify to show and play your music.
     entitlements:
       path: LockWidg/LockWidg.entitlements
