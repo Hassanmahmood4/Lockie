@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Boxes over the artwork and the player in the on-screen editor. Dragging one
+/// Boxes over the artwork, the player and the lyrics in the on-screen editor. Dragging one
 /// moves it along the grid, which shows while dragging. Arrow keys move the
 /// focused one by one grid step.
 struct BigViewArranger: View {
@@ -26,7 +26,10 @@ struct BigViewArranger: View {
                     .transition(.opacity)
             }
             ForEach(BigViewItem.allCases, id: \.self) { item in
-                box(item, frame: frames[item], layout: layout, scale: scale, isEmpty: !showsPlayer)
+                if let frame = frames[item] {
+                    let isEmpty = !showsPlayer || (item == .lyrics && services.lyrics.lyrics?.trackID != services.spotify.playback.track?.id)
+                    box(item, frame: frame, layout: layout, scale: scale, isEmpty: isEmpty)
+                }
             }
         }
         .frame(width: size.width, height: size.height)
@@ -36,8 +39,12 @@ struct BigViewArranger: View {
     }
 
     private func box(_ item: BigViewItem, frame: CGRect, layout: BigViewLayout, scale: CGFloat, isEmpty: Bool) -> some View {
-        let title = item == .artwork ? "Artwork" : "Player"
-        let radius = (item == .artwork ? 24 : AmbientLayout.fullPanelRadius) * scale
+        let (title, corner): (String, CGFloat) = switch item {
+        case .artwork: ("Artwork", 24)
+        case .panel: ("Player", AmbientLayout.fullPanelRadius)
+        case .lyrics: ("Lyrics", 16)
+        }
+        let radius = corner * scale
         let shape = RoundedRectangle(cornerRadius: radius)
         let active = dragged?.item == item || focused == item
 

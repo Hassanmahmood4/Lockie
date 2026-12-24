@@ -23,6 +23,8 @@ struct GeneralPane: View {
                 }
             }
 
+            LyricsSection(settings: settings) { actions.editOnScreen(.full) }
+
             Section("Screen Saver and Display") {
                 Picker("Show LockWidg full screen", selection: $settings.idleStartMinutes) {
                     ForEach(AppSettings.idleChoices, id: \.self) { minutes in
@@ -83,6 +85,52 @@ struct GeneralPane: View {
         case 1: "After 1 minute"
         case 60: "After 1 hour"
         default: "After \(minutes) minutes"
+        }
+    }
+}
+
+private struct LyricsSection: View {
+    @Bindable var settings: AppSettings
+    let editOnScreen: () -> Void
+
+    var body: some View {
+        Section {
+            Toggle("Show lyrics in Big View", isOn: $settings.showLyrics)
+            if settings.showLyrics {
+                LabeledContent("Text size") {
+                    Slider(value: $settings.lyrics.size, in: LyricsSettings.sizeRange) {
+                        Text("Text size")
+                    } minimumValueLabel: {
+                        Image(systemName: "textformat.size.smaller")
+                    } maximumValueLabel: {
+                        Image(systemName: "textformat.size.larger")
+                    }
+                    .labelsHidden()
+                }
+                Picker("Lines", selection: $settings.lyrics.lineCount) {
+                    ForEach(LyricsSettings.lineCounts, id: \.self) { Text("\($0)").tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Picker("Alignment", selection: $settings.lyrics.alignment) {
+                    ForEach(LyricsAlignment.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Picker("Colour", selection: $settings.lyrics.color) {
+                    ForEach(LyricsColor.allCases) { Text($0.title).tag($0) }
+                }
+                LabeledContent("Position") {
+                    Button("Edit on Screen", action: editOnScreen)
+                }
+            }
+        } header: {
+            Text("Lyrics")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("To find lyrics, LockWidg sends each song's name, artist, album and length to LRCLIB. Songs without timed lyrics show none.")
+                    .foregroundStyle(.secondary)
+                Link("Lyrics from LRCLIB", destination: URL(string: "https://lrclib.net/")!)
+            }
+            .font(.footnote)
         }
     }
 }

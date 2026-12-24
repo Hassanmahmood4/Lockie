@@ -110,6 +110,7 @@ It must look like an app Apple would ship with macOS 26.
 - As in the compact player: a still waveform at the right of the centred title, a loop button at the right of the controls, the progress bar and waveform in white, and the loop button (when on) in the artwork's colour (`PlayerTint`).
 - Weather and battery sit beside the date, on one line.
 - The user can move the artwork and the player (user's request, 2026-12-24), only in this view, by dragging them in the on-screen editor or with the arrow keys. `BigViewLayout` keeps them on a 20-point grid that runs through the standard places, 20 apart from each other, 12 from the date row and numerals, 40 from the screen's sides and bottom, and 64 from the top. Both may cover the password area (user's choice, 2026-12-24), only when the user drags them there; the standard places stay above it. When the clock grows into one, it moves to the nearest free place and returns when there is room. The places above are the standard ones, and Reset brings them back.
+- Lyrics (user's choice, 2026-12-24, moved up from "Not in version 1"): off by default, with a switch, text size, lines (1, 3 or 5), alignment and colour in General. Line by line, not on glass, right of the artwork and level with it, and movable like the artwork and the player. Hidden when a song has no timed lyrics. `LyricsView` uses `TimelineView(.explicit)`, so it wakes only when the line changes. Word by word was ruled out for its CPU cost.
 - Transition: about 0.55 seconds, one continuous movement of the same artwork using `matchedGeometryEffect`. With Reduce Motion on, crossfade instead.
 - A track change crossfades artwork, background and clock tint together.
 
@@ -213,6 +214,12 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Refresh every 30 minutes at most and cache the last result.
 - The free tier is for non-commercial use only and requires a visible credit.
 
+### Lyrics
+
+- LRCLIB (`https://lrclib.net/api/get`, then `/api/search` with a length within 3 seconds). No key. It gets the song's name, artist, album and length, and Settings says so and credits it.
+- Answers are kept in Caches (500 songs). Songs without lyrics are asked for again after a week.
+- Lyrics are copyrighted. Decide at step 11 whether the public release keeps this feature.
+
 ### Other system features
 
 - Battery: IOKit power sources.
@@ -240,7 +247,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Near 0% CPU and no wakeups while nothing is visible. Prefer system notifications to polling, and stop every timer, poll and animation when hidden.
 - On battery, or with Low Power Mode on (`ProcessInfo.isLowPowerModeEnabled`), sync Spotify less often and skip non-essential animations.
 - Allow tolerance on timers so macOS can group wakeups.
-- No network requests except weather, only when it is due, and album artwork, only when the track changes and it is not already cached.
+- No network requests except weather, only when it is due, lyrics, only when they are on, once per song and not already cached, and album artwork, only when the track changes and it is not already cached.
 - Check energy use in Activity Monitor's Energy tab at the end of each step that adds ongoing work.
 - No timers or animations while nothing is visible.
 - Clock updates once a minute, on the minute.
@@ -288,7 +295,7 @@ Other notes:
 
 ## Not in version 1
 
-Synced lyrics, live wallpapers, custom backgrounds, Apple Music and other players, calendar, countdowns, system stats, and different content on each display.
+Live wallpapers, custom backgrounds, Apple Music and other players, calendar, countdowns, system stats, and different content on each display.
 
 ## Ask me when it matters
 

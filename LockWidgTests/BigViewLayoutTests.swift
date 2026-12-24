@@ -5,10 +5,11 @@ import Testing
 
 struct BigViewLayoutTests {
     /// A clock like the standard one: date row, then numerals down to `bottom`.
-    private func layout(clockBottom: CGFloat = 200, numerals: CGFloat = 320, width: CGFloat = 1440, height: CGFloat = 900) -> BigViewLayout {
+    private func layout(clockBottom: CGFloat = 200, numerals: CGFloat = 320, width: CGFloat = 1440, height: CGFloat = 900, lyrics: CGSize? = nil) -> BigViewLayout {
         BigViewLayout(
             screen: CGSize(width: width, height: height),
             artworkSide: AmbientLayout.artworkSide(clockBottom: clockBottom),
+            lyricsSize: lyrics,
             clock: [
                 CGRect(x: -345, y: 64, width: 690, height: 26),
                 CGRect(x: -numerals / 2, y: 102, width: numerals, height: clockBottom - 102),
@@ -17,9 +18,10 @@ struct BigViewLayoutTests {
     }
 
     private func expectClear(_ frames: BigViewLayout.Frames, _ layout: BigViewLayout, _ note: String) {
-        #expect(layout.isFree(frames.artwork, avoiding: frames.panel), "artwork \(note)")
-        #expect(layout.isFree(frames.panel, avoiding: frames.artwork), "panel \(note)")
+        #expect(layout.isFree(frames.artwork, avoiding: frames.others(than: .artwork)), "artwork \(note)")
+        #expect(layout.isFree(frames.panel, avoiding: frames.others(than: .panel)), "panel \(note)")
         #expect(!frames.artwork.intersects(frames.panel), "overlap \(note)")
+        if let lyrics = frames.lyrics { #expect(layout.isFree(lyrics, avoiding: frames.others(than: .lyrics)), "lyrics \(note)") }
     }
 
     @Test func standardPlacesAreUnchanged() {
@@ -107,5 +109,43 @@ struct BigViewLayoutTests {
         #expect(settings.isViewStandard(for: .compact))
         settings.resetView(for: .full)
         #expect(AppSettings(defaults: defaults).bigViewPlacement == .standard)
+    }
+
+    @Test func lyricsStartRightOfTheArtworkAndLevel() throws {
+        for size in [16.0, 25, 40] {
+            for lines in LyricsSettings.lineCounts {
+                var settings = LyricsSettings()
+                settings.size = size
+                settings.lineCount = lines
+                let layout = layout(lyrics: settings.boxSize)
+                let frames = layout.frames(for: .standard)
+                let lyrics = try #require(frames.lyrics)
+                #expect(lyrics.minX >= frames.artwork.maxX + 20)
+                #expect(abs(lyrics.midY - frames.artwork.midY) < 1)
+                expectClear(frames, layout, "lyrics \(size) x \(lines)")
+                // Turning them on moves nothing else.
+                #expect(frames.artwork == self.layout().frames(for: .standard).artwork)
+            }
+        }
+    }
+
+    @Test func nothingOverlapsWithLyrics() {
+        let layout = layout(clockBottom: 250, numerals: 420, height: 930, lyrics: LyricsSettings().boxSize)
+        var placement = BigViewPlacement.standard
+        for item in BigViewItem.allCases {
+            for x in stride(from: -900.0, through: 900, by: 200) {
+                for y in stride(from: 0.0, through: 1000, by: 200) {
+                    placement = layout.moving(item, to: CGPoint(x: x, y: y), in: placement)
+                    expectClear(layout.frames(for: placement), layout, "\(item) to \(x), \(y)")
+                    #expect(layout.frames(for: placement).lyrics != nil)
+                }
+            }
+        }
+    }
+
+    @Test func placementsFromBeforeLyricsStillLoad() throws {
+        let old = Data(#"{"artworkBottom":708,"panelX":-300,"panelTop":652,"artworkX":200}"#.utf8)
+        let placement = try JSONDecoder().decode(BigViewPlacement.self, from: old)
+        #expect(placement.panelX == -300 && placement.artworkBottom == 708 && placement.lyricsX == nil)
     }
 }

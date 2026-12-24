@@ -61,7 +61,7 @@ struct ProgressDragTests {
         settings.resetClock(for: layout)
         let services = AmbientServices(
             spotify: spotify, wallpaper: WallpaperService(), battery: FakeBatteryService(),
-            weather: FakeWeatherService(), volume: FakeVolumeService(), settings: settings, state: AmbientState(settings: settings)
+            weather: FakeWeatherService(), volume: FakeVolumeService(), lyrics: FakeLyricsService(), settings: settings, state: AmbientState(settings: settings)
         )
         services.state.playerLayout = layout
         let window = UnfocusedWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)

@@ -8,6 +8,7 @@ struct AmbientServices {
     let battery: any BatteryServicing
     let weather: any WeatherServicing
     let volume: any VolumeServicing
+    let lyrics: any LyricsServicing
     let settings: AppSettings
     let state: AmbientState
 
@@ -91,13 +92,49 @@ struct AmbientView: View {
                     players(bigView: bigView, clockBottom: clockBottom, scale: scale)
                         .environment(\.playerPaused, dimmed)
                         .transition(.opacity)
+                    if let frame = bigView?.lyrics, let lyrics = shownLyrics {
+                        LyricsView(lyrics: lyrics, playback: spotify.playback, settings: services.settings.lyrics, color: lyricsColor, scale: scale)
+                            .padding(.top, frame.minY * scale)
+                            .offset(x: frame.midX * scale)
+                            .environment(\.playerPaused, dimmed)
+                            .transition(.opacity)
+                    }
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .animation(.easeInOut(duration: 0.5), value: mode)
+            .animation(.easeInOut(duration: 0.4), value: shownLyrics?.trackID)
         }
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
+        .task(id: lyricsTrack?.id) {
+            if let track = lyricsTrack { await services.lyrics.load(for: track) }
+        }
+    }
+
+    // MARK: Lyrics
+
+    /// The song to find lyrics for: only while the Big View shows it.
+    private var lyricsTrack: SpotifyTrack? {
+        guard services.settings.showLyrics, (forcedLayout ?? state.playerLayout) == .full,
+              state.mode(for: spotify.playback, authorization: spotify.authorization) != .clock
+        else { return nil }
+        return spotify.playback.track
+    }
+
+    private var shownLyrics: Lyrics? {
+        guard let track = lyricsTrack, let lyrics = services.lyrics.lyrics, lyrics.trackID == track.id else { return nil }
+        return lyrics
+    }
+
+    private var lyricsColor: Color {
+        switch services.settings.lyrics.color {
+        case .white: return .white
+        case .artwork: return spotify.artworkTint ?? .white
+        case .clock:
+            let clock = services.settings.clock(for: .full)
+            return clock.color.color(automatic: spotify.artworkTint ?? .white, wallpaper: services.wallpaper.tint ?? .white, custom: clock.customColor.color)
+        }
     }
 
     // MARK: Background
@@ -237,6 +274,7 @@ struct WallpaperView: View {
             battery: FakeBatteryService(),
             weather: FakeWeatherService(),
             volume: FakeVolumeService(),
+            lyrics: FakeLyricsService(),
             settings: settings,
             state: AmbientState(settings: settings)
         ),

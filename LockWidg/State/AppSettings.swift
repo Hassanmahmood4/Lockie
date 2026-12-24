@@ -31,6 +31,16 @@ final class AppSettings {
         didSet { save(bigViewPlacement, key: Keys.bigViewPlacement) }
     }
 
+    /// Lyrics in the full artwork view. Off until the user turns them on, as
+    /// finding them sends the song's name to LRCLIB.
+    var showLyrics: Bool {
+        didSet { defaults.set(showLyrics, forKey: Keys.showLyrics) }
+    }
+
+    var lyrics: LyricsSettings {
+        didSet { save(lyrics, key: Keys.lyrics) }
+    }
+
     /// Nil until the user picks a city. Weather stays hidden until then.
     var weatherLocation: WeatherLocation? {
         didSet {
@@ -119,6 +129,8 @@ final class AppSettings {
             .clamped(for: .compact) ?? .compactDefault
         fullClock = Self.load(ClockSettings.self, key: Keys.fullClock, defaults: defaults)?
             .clamped(for: .full) ?? .fullDefault
+        showLyrics = defaults.bool(forKey: Keys.showLyrics)
+        lyrics = Self.load(LyricsSettings.self, key: Keys.lyrics, defaults: defaults)?.clamped() ?? LyricsSettings()
         bigViewPlacement = Self.load(BigViewPlacement.self, key: Keys.bigViewPlacement, defaults: defaults) ?? .standard
     }
 
@@ -162,6 +174,8 @@ final class AppSettings {
         static let lastPlayerLayout = "lastPlayerLayout"
         static let compactClock = "compactClock"
         static let fullClock = "fullClock"
+        static let showLyrics = "showLyrics"
+        static let lyrics = "lyrics"
         static let bigViewPlacement = "bigViewPlacement"
         static let weatherLocation = "weatherLocation"
         static let temperatureUnit = "temperatureUnit"
