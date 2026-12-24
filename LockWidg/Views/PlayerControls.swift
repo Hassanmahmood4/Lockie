@@ -11,7 +11,7 @@ struct PlayerControls: View {
 
     var body: some View {
         VStack(spacing: 1 * scale) {
-            ProgressRow(spotify: spotify, scale: scale, tint: tint)
+            ProgressRow(spotify: spotify, scale: scale)
             TransportControls(spotify: spotify, scale: scale, symbolSize: symbolSize, tint: tint)
             VolumeRow(service: volume, spotify: spotify, scale: scale)
         }
@@ -39,7 +39,7 @@ struct VolumeRow: View {
             ProgressBar(
                 fraction: volume ?? 0,
                 scale: scale,
-                tint: .white.opacity(0.9),
+                tint: PlayerTint.plain,
                 label: "Volume",
                 isSmooth: true,
                 // Heard while dragging, unlike a seek.
@@ -77,8 +77,6 @@ struct VolumeRow: View {
 struct ProgressRow: View {
     let spotify: any SpotifyServicing
     let scale: CGFloat
-    /// Colour of the played part. White when nil.
-    var tint: Color? = nil
 
     @State private var dragFraction: Double?
 
@@ -100,7 +98,7 @@ struct ProgressRow: View {
                 ProgressBar(
                     fraction: duration > 0 ? position / duration : 0,
                     scale: scale,
-                    tint: tint ?? .white.opacity(0.9),
+                    tint: PlayerTint.plain,
                     dragFraction: $dragFraction
                 ) { fraction in
                     spotify.seek(to: fraction * duration)

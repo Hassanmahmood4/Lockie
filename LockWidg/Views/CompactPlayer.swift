@@ -46,8 +46,7 @@ struct CompactPlayer: View {
 
                 Image(systemName: "waveform")
                     .font(.system(size: 15 * scale, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .animation(.easeInOut(duration: 0.6), value: tint)
+                    .foregroundStyle(PlayerTint.plain)
                     .accessibilityHidden(true)
                 }
                 .modifier(PanelContentFade())
@@ -119,11 +118,13 @@ struct PausedContent: ViewModifier {
     }
 }
 
-/// The cover's dominant colour for the players' progress bar, waveform and
-/// loop button. The hue and saturation are the cover's own; only dark
-/// colours are lifted, so they stay visible on the dark glass. Covers with
-/// no real colour give white.
+/// Colours in the players. The loop button, when on, takes the cover's own hue
+/// and saturation; only dark colours are lifted, so they stay visible on the
+/// dark glass. Covers with no real colour give white.
 enum PlayerTint {
+    /// The waveform, the progress bar and the volume bar (the user's choice).
+    static let plain = Color.white.opacity(0.9)
+
     static func color(from accent: Color?) -> Color {
         guard let accent else { return .white }
         let resolved = NSColor(accent).usingColorSpace(.sRGB) ?? .white

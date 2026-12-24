@@ -54,8 +54,7 @@ struct FullPlayerControls: View {
                 .frame(maxWidth: .infinity)
                 Image(systemName: "waveform")
                     .font(.system(size: 15 * scale, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .animation(.easeInOut(duration: 0.6), value: tint)
+                    .foregroundStyle(PlayerTint.plain)
                     .frame(width: side, height: side)
                     .accessibilityHidden(true)
             }
