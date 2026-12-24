@@ -12,6 +12,16 @@ struct Lyrics: Codable, Equatable, Sendable {
     /// Sorted by time.
     var lines: [LyricLine]
 
+    /// Lines start to move this much early, so they arrive as they are sung.
+    static let lead: TimeInterval = 0.25
+
+    /// A blank before the first and after the last line, and a note while
+    /// nobody sings.
+    func text(_ index: Int) -> String {
+        guard lines.indices.contains(index) else { return " " }
+        return lines[index].text.nonEmpty ?? "♪"
+    }
+
     /// The line being sung, or nil before the first one.
     func index(at position: TimeInterval) -> Int? {
         var low = 0, high = lines.count
@@ -26,8 +36,8 @@ struct Lyrics: Codable, Equatable, Sendable {
     func changes(during playback: SpotifyPlayback) -> [Date] {
         var dates = [playback.positionDate]
         guard playback.state == .playing else { return dates }
-        for line in lines where line.time > playback.position {
-            dates.append(playback.positionDate.addingTimeInterval(line.time - playback.position))
+        for line in lines where line.time - Self.lead > playback.position {
+            dates.append(playback.positionDate.addingTimeInterval(line.time - Self.lead - playback.position))
         }
         return dates
     }
