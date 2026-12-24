@@ -1,14 +1,16 @@
 import SwiftUI
 
 /// Boxes over the artwork, the player and the lyrics in the on-screen editor. Dragging one
-/// moves it along the grid, which shows while dragging. Arrow keys move the
-/// focused one by one grid step.
+/// moves it along the grid, which shows while dragging, and lines light up when it
+/// is in line with something. Arrow keys move the focused one by one grid step.
 struct BigViewArranger: View {
     let services: AmbientServices
     let size: CGSize
     @Binding var isDragging: Bool
 
     @State private var dragged: (item: BigViewItem, start: CGPoint)?
+    /// The one the arrow keys moved last, so its lines show too.
+    @State private var nudged: BigViewItem?
     @FocusState private var focused: BigViewItem?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -31,8 +33,13 @@ struct BigViewArranger: View {
                     box(item, frame: frame, layout: layout, scale: scale, isEmpty: isEmpty)
                 }
             }
+            if let moving = dragged?.item ?? nudged {
+                AlignmentLines(guides: layout.guides(for: moving, in: frames), screenMiddle: layout.screenMiddle, scale: scale)
+                    .transition(.opacity)
+            }
         }
         .frame(width: size.width, height: size.height)
+        .onChange(of: focused) { nudged = nil }
         .animation(.easeOut(duration: 0.15), value: dragged?.item)
         .onChange(of: dragged != nil) { _, dragging in isDragging = dragging }
         .onDisappear { isDragging = false }
@@ -87,6 +94,7 @@ struct BigViewArranger: View {
                 default: centre.y += BigViewLayout.grid
                 }
                 move(item, to: centre, layout: layout)
+                nudged = item
                 return .handled
             }
             .help("Drag to move")
@@ -102,6 +110,44 @@ struct BigViewArranger: View {
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) {
             settings.bigViewPlacement = placement
         }
+    }
+}
+
+/// Faint lines through the middle of the screen, and a yellow one for
+/// everything the moving item is in line with.
+struct AlignmentLines: View {
+    let guides: [BigViewLayout.Guide]
+    let screenMiddle: CGFloat
+    let scale: CGFloat
+
+    var body: some View {
+        Canvas { context, size in
+            let line = { (guide: BigViewLayout.Guide) in
+                var path = Path()
+                switch guide.axis {
+                case .vertical:
+                    let x = size.width / 2 + guide.position * scale
+                    path.move(to: CGPoint(x: x, y: guide.span.map { $0.lowerBound * scale } ?? 0))
+                    path.addLine(to: CGPoint(x: x, y: guide.span.map { $0.upperBound * scale } ?? size.height))
+                case .horizontal:
+                    let y = guide.position * scale
+                    path.move(to: CGPoint(x: guide.span.map { size.width / 2 + $0.lowerBound * scale } ?? 0, y: y))
+                    path.addLine(to: CGPoint(x: guide.span.map { size.width / 2 + $0.upperBound * scale } ?? size.width, y: y))
+                }
+                return path
+            }
+            for axis in [BigViewLayout.Guide.Axis.vertical, .horizontal] {
+                let centre = line(.init(axis: axis, position: axis == .vertical ? 0 : screenMiddle, span: nil))
+                context.stroke(centre, with: .color(.white.opacity(0.4)), lineWidth: 1)
+            }
+            for guide in guides {
+                // The dark edge keeps it visible on yellow artwork.
+                context.stroke(line(guide), with: .color(.black.opacity(0.35)), lineWidth: 4)
+                context.stroke(line(guide), with: .color(.yellow), lineWidth: 2)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

@@ -85,6 +85,43 @@ struct BigViewLayoutTests {
         #expect(abs(layout.frames(for: placement).panel.midY - artwork.midY) < 0.01)
     }
 
+    @Test func snapsIntoLineWhenClose() throws {
+        // Artwork of 300 and a player of 340: their edges meet between grid places.
+        let layout = layout(height: 930)
+        let start = layout.moving(.panel, to: CGPoint(x: -400, y: 700), in: .standard)
+        let panel = layout.frames(for: start).panel
+        for (centre, edge) in [(panel.minX + 150, \CGRect.minX), (panel.maxX - 150, \CGRect.maxX), (panel.midX, \CGRect.midX)] {
+            let frames = layout.frames(for: layout.moving(.artwork, to: CGPoint(x: centre + 6, y: 380), in: start))
+            #expect(abs(frames.artwork[keyPath: edge] - panel[keyPath: edge]) < 0.01)
+            #expect(layout.guides(for: .artwork, in: frames).contains { $0.axis == .vertical && abs($0.position - panel[keyPath: edge]) < 0.01 && $0.span != nil })
+            expectClear(frames, layout, "in line at \(centre)")
+        }
+    }
+
+    @Test func snapsToTheMiddleOfTheScreen() {
+        let layout = layout(height: 930)
+        let frames = layout.frames(for: layout.moving(.artwork, to: CGPoint(x: -400, y: 460), in: .standard))
+        #expect(frames.artwork.midY == 465)
+        #expect(layout.guides(for: .artwork, in: frames) == [.init(axis: .horizontal, position: 465, span: nil)])
+        // The standard places are centred on the screen and on each other.
+        let standard = layout.guides(for: .panel, in: layout.frames(for: .standard))
+        #expect(standard.contains(.init(axis: .vertical, position: 0, span: nil)))
+        #expect(standard.count == 2)
+    }
+
+    /// Snapping must never hold an item in place.
+    @Test func arrowKeysAlwaysMoveOn() {
+        let layout = layout(height: 930, lyrics: LyricsSettings().boxSize)
+        var placement = layout.moving(.artwork, to: CGPoint(x: -500, y: 400), in: .standard)
+        var x = layout.frames(for: placement).artwork.midX
+        for _ in 0..<15 {
+            placement = layout.moving(.artwork, to: CGPoint(x: x + BigViewLayout.grid, y: layout.frames(for: placement).artwork.midY), in: placement)
+            let next = layout.frames(for: placement).artwork.midX
+            #expect(next > x)
+            x = next
+        }
+    }
+
     @Test func growingTheClockPushesAsideAndShrinkingBringsBack() {
         let small = layout(clockBottom: 160, numerals: 220)
         // Beside the numerals, level with them.
