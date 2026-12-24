@@ -1,11 +1,11 @@
-// Draws the LockWidg app icon: a vinyl record with a golden label on solid pink.
+// Draws the Lockie app icon: a vinyl record with a golden label on solid pink.
 //
 // Run from the project folder:
 //   swift Tools/make-icon.swift
 // It writes every size macOS needs into
-//   LockWidg/Assets.xcassets/AppIcon.appiconset/
+//   Lockie/Assets.xcassets/AppIcon.appiconset/
 // and a one-colour record for the menu bar into
-//   LockWidg/Assets.xcassets/MenuBarIcon.imageset/
+//   Lockie/Assets.xcassets/MenuBarIcon.imageset/
 
 import AppKit
 import CoreGraphics
@@ -123,7 +123,7 @@ func render(pixels: Int, canvas: CGFloat = canvas, draw: (CGContext) -> Void = d
     return rep.representation(using: .png, properties: [:])!
 }
 
-let output = URL(fileURLWithPath: "LockWidg/Assets.xcassets/AppIcon.appiconset", isDirectory: true)
+let output = URL(fileURLWithPath: "Lockie/Assets.xcassets/AppIcon.appiconset", isDirectory: true)
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
 var images: [[String: String]] = []

@@ -1,6 +1,6 @@
-# LockWidg
+# Lockie
 
-LockWidg is a native, open source Mac app. It puts a Spotify player and a customisable Liquid Glass clock on the lock screen, and shows the same views full-screen on the unlocked Mac.
+Lockie is a native, open source Mac app. It puts a Spotify player and a customisable Liquid Glass clock on the lock screen, and shows the same views full-screen on the unlocked Mac.
 
 It is inspired by Canopy and Ambient. Match their quality, but never copy their layouts, assets, names or clock designs.
 
@@ -31,35 +31,35 @@ It is inspired by Canopy and Ambient. Match their quality, but never copy their 
 | Project | XcodeGen (`project.yml`), so the project file is never edited by hand |
 | Dependency | [SkyLightWindow](https://github.com/Lakr233/SkyLightWindow) (MIT), lock screen only |
 | Storage | `UserDefaults` for settings, Caches folder for artwork, weather and cut-outs |
-| Bundle ID | `io.github.hassanmahmood4.lockwidg` |
+| Bundle ID | `io.github.hassanmahmood4.lockie` |
 
 - App Sandbox: off. Hardened Runtime: on.
 - Entitlement: `com.apple.security.automation.apple-events`.
-- Info.plist: `NSAppleEventsUsageDescription` ("LockWidg controls Spotify to show and play your music.") and `LSUIElement` set to true: LockWidg lives only in the menu bar (user's choice, 2026-12-23, replacing the earlier Dock app). The icon is always shown, with no switch for it, and there is no Dock icon. Opening the app again shows Settings; launching shows nothing, except Settings the first time. "Quit LockWidg" in the menu bar menu really quits. Cmd+Q in a window only closes LockWidg's windows, so the lock screen view keeps working; log out, restart and shut down still quit it (the quit event carries a reason). The full-screen view and editor are non-activating panels (`NSPanel` with `.nonactivatingPanel`, `.canJoinAllSpaces` and `.fullScreenAuxiliary`): they take keyboard focus without activating LockWidg, so they appear over another app's full-screen Space and macOS never jumps to the Space holding the Settings window. Switching the activation policy to `.accessory` instead was unreliable: the view often opened on another Space.
+- Info.plist: `NSAppleEventsUsageDescription` ("Lockie controls Spotify to show and play your music.") and `LSUIElement` set to true: Lockie lives only in the menu bar (user's choice, 2026-12-23, replacing the earlier Dock app). The icon is always shown, with no switch for it, and there is no Dock icon. Opening the app again shows Settings; launching shows nothing, except Settings the first time. "Quit Lockie" in the menu bar menu really quits. Cmd+Q in a window only closes Lockie's windows, so the lock screen view keeps working; log out, restart and shut down still quit it (the quit event carries a reason). The full-screen view and editor are non-activating panels (`NSPanel` with `.nonactivatingPanel`, `.canJoinAllSpaces` and `.fullScreenAuxiliary`): they take keyboard focus without activating Lockie, so they appear over another app's full-screen Space and macOS never jumps to the Space holding the Settings window. Switching the activation policy to `.accessory` instead was unreliable: the view often opened on another Space.
 - Sign development builds with my own development certificate (free Personal Team, set up 2026-12-23, expires 2027-12-23). It is chosen in `Config/Local.xcconfig`, which Git ignores; without that file, `Config/Signing.xcconfig` signs ad hoc. Ad-hoc signing can make macOS ask for the Spotify permission again after each build. Ad-hoc builds also skip Hardened Runtime even when it is turned on (Xcode 27.3), so check it on signed builds.
 
 ### Commands
 
 ```bash
 xcodegen generate
-xcodebuild -project LockWidg.xcodeproj -scheme LockWidg -configuration Debug -derivedDataPath build build
-xcodebuild -project LockWidg.xcodeproj -scheme LockWidg -derivedDataPath build test
-open build/Build/Products/Debug/LockWidg.app
+xcodebuild -project Lockie.xcodeproj -scheme Lockie -configuration Debug -derivedDataPath build build
+xcodebuild -project Lockie.xcodeproj -scheme Lockie -derivedDataPath build test
+open build/Build/Products/Debug/Lockie.app
 ```
 
 ## Structure
 
 ```
 project.yml
-LockWidg/
-  App/          LockWidgApp, AppDelegate, menu bar item, global shortcut
+Lockie/
+  App/          LockieApp, AppDelegate, menu bar item, global shortcut
   Services/     SpotifyService, WeatherService, BatteryService, WallpaperService, IdleMonitor
   State/        AmbientState, AppSettings
   Views/        AmbientView, CompactPlayer, FullArtworkView, StatusRow
   Clock/        ClockView, ClockStyle, StretchNumerals, GlyphShape, DialClock
   Editor/       SettingsWindow, ScreenEditor
   Windows/      OverlayWindow, LockScreenHost
-LockWidgTests/
+LockieTests/
 Spikes/LockScreenTest/   separate throwaway target for step 1
 ```
 
@@ -177,7 +177,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Check that `com.spotify.client` is running with `NSRunningApplication` before every script. A `tell application` block would otherwise launch Spotify.
 - Read `name`, `artist`, `album`, `artwork url` and `duration` of `current track`, plus `player state`, `player position` and `repeating`. Commands are `playpause`, `next track`, `previous track`, setting `player position` and setting `repeating`. Scripts see repeat only as on or off.
 - `duration` is in milliseconds and `player position` in seconds. Confirmed on Spotify 1.3.12 (182,000 for a 3:02 track).
-- Listen for the distributed notification `com.spotify.client.PlaybackStateChanged` (undocumented), with the selector-based API and `.deliverImmediately`, like the lock events. It covers new songs, play and pause, but not dragging or volume changes (recorded 2026-12-24, Spotify 1.3.14, from an iPhone). So while playing and visible, a small script reads only the position and `sound volume` every second (2 on battery; about 2 ms of CPU in LockWidg and 4 in Spotify), and a jump of over a second starts a full sync. Also resync fully every 5 seconds (10 on battery) while a player view is visible.
+- Listen for the distributed notification `com.spotify.client.PlaybackStateChanged` (undocumented), with the selector-based API and `.deliverImmediately`, like the lock events. It covers new songs, play and pause, but not dragging or volume changes (recorded 2026-12-24, Spotify 1.3.14, from an iPhone). So while playing and visible, a small script reads only the position and `sound volume` every second (2 on battery; about 2 ms of CPU in Lockie and 4 in Spotify), and a jump of over a second starts a full sync. Also resync fully every 5 seconds (10 on battery) while a player view is visible.
 - Move the progress bar locally between syncs.
 - When Spotify plays on another device, track details may be missing. Show what exists and never crash.
 - Keep AppleScript work from blocking animation.
@@ -197,7 +197,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Remove all lock screen windows as soon as the Mac unlocks.
 - Lock screen times (user's choice, 2026-12-23): one "Turn on the lock screen" time for battery and adapter (`AutoLock`), then two switches. On battery, `LockScreenTimer` turns the display off after its own time on the lock screen, with `pmset displaysleepnow`, which needs no administrator rights. On the power adapter it holds the display on for as long as the Mac is locked. Connecting or disconnecting the adapter while locked switches between the two. `AutoLock` holds the display on until it locks: otherwise macOS turns the display off first and locks at the same moment, and the view is never seen (tested 2026-12-23). So the screen saver does not start before it. It does not lock while another app keeps the display on (a film or call).
 - No screen saver step on the lock screen (user's choice, 2026-12-24: tried and removed). `SACScreenSaverStartNow` (login.framework) does not work on a Mac that is already locked (macOS 27.2): macOS posts `com.apple.screensaver.didstart` and reports it as running, but the aerial draws no frames and the plain lock screen shows. loginwindow's own idle timer also refuses after a direct lock.
-- Those options also set the macOS display times (`DisplaySleepSettings`, `pmset -b` and `-c displaysleep`; the adapter becomes 0, Never), so System Settings shows the same. Only an administrator can change them (`IOPMSetPMPreferences` refuses too, checked on macOS 27.2), so macOS shows its own password prompt. If it is cancelled, Settings shows a button to try again and LockWidg's own timing still works. Turning an option off puts the original time back, unless it was changed in System Settings since.
+- Those options also set the macOS display times (`DisplaySleepSettings`, `pmset -b` and `-c displaysleep`; the adapter becomes 0, Never), so System Settings shows the same. Only an administrator can change them (`IOPMSetPMPreferences` refuses too, checked on macOS 27.2), so macOS shows its own password prompt. If it is cancelled, Settings shows a button to try again and Lockie's own timing still works. Turning an option off puts the original time back, unless it was changed in System Settings since.
 - Locking uses `SACLockScreenImmediate` from the private login.framework (undocumented). `ScreenLock` in `AutoLock.swift` is the only code that touches it.
 - The macOS screen saver time is `idleTime` in the current-host `com.apple.screensaver` preferences (undocumented). `ScreenSaverSettings` is the only file that touches it.
 

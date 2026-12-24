@@ -32,14 +32,14 @@ targets:
         CFBundleShortVersionString: "0.1"
         CFBundleVersion: "1"
         LSUIElement: true
-        NSAppleEventsUsageDescription: LockWidg controls Spotify to show and play your music.
+        NSAppleEventsUsageDescription: Lockie controls Spotify to show and play your music.
     entitlements:
       path: Sources/LockScreenTest.entitlements
       properties:
         com.apple.security.automation.apple-events: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.hassanmahmood4.lockwidg.lockscreentest
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hassanmahmood4.lockie.lockscreentest
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"

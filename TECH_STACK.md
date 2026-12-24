@@ -1,4 +1,4 @@
-# LockWidg: tech stack and how it works
+# Lockie: tech stack and how it works
 
 A short reference for anyone, human or AI, picking up this project. The full product spec and rules are in `CLAUDE.md`; read that first. This file explains what the code is built with and where things live.
 
@@ -18,10 +18,10 @@ A native macOS app (a Dock app by default, with an optional menu bar icon). It s
 | Language | Swift 6, strict concurrency `complete`, warnings treated as errors |
 | UI | SwiftUI, with AppKit for windows (`NSWindow`, `NSHostingView`) |
 | Project file | XcodeGen: edit `project.yml`, never the `.xcodeproj` |
-| Tests | Swift Testing (`@Test`, `#expect`), target `LockWidgTests` |
+| Tests | Swift Testing (`@Test`, `#expect`), target `LockieTests` |
 | Dependency | SkyLightWindow, pinned to exactly 1.0.0 (MIT), lock screen only |
 | Signing | Ad-hoc (`-`) for development. Hardened Runtime on, App Sandbox off |
-| Bundle ID | `io.github.hassanmahmood4.lockwidg` |
+| Bundle ID | `io.github.hassanmahmood4.lockie` |
 
 Info.plist: `LSUIElement` false (a normal Dock app; the Dock and menu bar icons are switches in Settings, defaults Dock on and menu bar off) and `NSAppleEventsUsageDescription`. Entitlement: `com.apple.security.automation.apple-events`.
 
@@ -29,22 +29,22 @@ Info.plist: `LSUIElement` false (a normal Dock app; the Dock and menu bar icons 
 
 ```bash
 xcodegen generate
-xcodebuild -project LockWidg.xcodeproj -scheme LockWidg -configuration Debug -derivedDataPath build build
-xcodebuild -project LockWidg.xcodeproj -scheme LockWidg -derivedDataPath build test
-open build/Build/Products/Debug/LockWidg.app
+xcodebuild -project Lockie.xcodeproj -scheme Lockie -configuration Debug -derivedDataPath build build
+xcodebuild -project Lockie.xcodeproj -scheme Lockie -derivedDataPath build test
+open build/Build/Products/Debug/Lockie.app
 ```
 
 Debug-only launch arguments, for screenshots during development:
 `--show-overlay`, `--show-settings` and `--show-editor`, for example
-`open build/Build/Products/Debug/LockWidg.app --args --show-overlay`.
+`open build/Build/Products/Debug/Lockie.app --args --show-overlay`.
 
 ## Folder map
 
 ```
 project.yml                 XcodeGen project
 CLAUDE.md                   spec, rules, build order, lock screen findings
-LockWidg/
-  App/        LockWidgApp (MenuBarExtra), AppDelegate (wires everything), GlobalShortcut (Carbon hot key)
+Lockie/
+  App/        LockieApp (MenuBarExtra), AppDelegate (wires everything), GlobalShortcut (Carbon hot key)
   Services/   SpotifyService, AppleScriptRunner, ArtworkCache, ArtworkTint, WeatherService,
               BatteryService, WallpaperService, WallpaperStore (undocumented store), IdleMonitor, PowerSource
   State/      AppSettings (UserDefaults), AmbientState (player vs clock, pause timer)
@@ -57,7 +57,7 @@ LockWidg/
   Windows/    OverlayWindow (unlocked full screen, a non-activating panel), LockScreenHost (lock screen)
   Assets.xcassets/AppIcon     app icon, generated: do not edit the PNGs by hand
 Tools/make-icon.swift       draws the app icon (vinyl record on solid pink); run `swift Tools/make-icon.swift`, then build
-LockWidgTests/              unit tests
+LockieTests/              unit tests
 Spikes/LockScreenTest/      throwaway app from step 1 that proved the lock screen works
 ```
 
@@ -83,7 +83,7 @@ Spikes/LockScreenTest/      throwaway app from step 1 that proved the lock scree
 - Uses **private APIs** through SkyLightWindow 1.0.0: `SkyLightOperator.shared.delegateView(_:toScreen:)` puts a window in a private space at level 400, above the lock screen. This is the only file that imports it.
 - Lock and unlock come from the undocumented distributed notifications `com.apple.screenIsLocked` / `com.apple.screenIsUnlocked`. They **must** be observed with the selector API and `suspensionBehavior: .deliverImmediately`. The block API holds them back while the app is inactive, which it usually is when the Mac locks.
 - The window never takes keyboard focus, so typing and Touch ID still reach the system password field. All windows are removed on unlock.
-- macOS draws its lock wallpaper and login items (message, picture, password field) in **one** window (layer 2004), so LockWidg cannot be placed between them. It is either above all of it or below all of it.
+- macOS draws its lock wallpaper and login items (message, picture, password field) in **one** window (layer 2004), so Lockie cannot be placed between them. It is either above all of it or below all of it.
 
 ### Clock (`Clock/`)
 - Seven styles: Standard, Stretch, Serif, Tall, Quiet, Stack and Dial.

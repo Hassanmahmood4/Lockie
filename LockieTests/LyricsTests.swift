@@ -1,0 +1,107 @@
+import AppKit
+import Foundation
+import Testing
+@testable import Lockie
+
+struct LyricsTests {
+    private let song = Lyrics(trackID: "a", lines: [.init(time: 10, text: "One"), .init(time: 14.5, text: "Two"), .init(time: 20, text: "")])
+
+    @Test func readsTimedLines() {
+        let lines = Lyrics.parse("[ar: Someone]\n[00:12.50] First\n[01:02.1][00:20] Twice\r\n[00:30.00]\n[00:40.00] <00:40.10>By <00:40.60>word\nno time")
+        #expect(lines.map(\.time) == [12.5, 20, 30, 40, 62.1])
+        #expect(lines.map(\.text) == ["First", "Twice", "", "By word", "Twice"])
+    }
+
+    @Test func findsTheCurrentLine() {
+        #expect(song.index(at: 0) == nil)
+        #expect(song.index(at: 10) == 0)
+        #expect(song.index(at: 14.4) == 0)
+        #expect(song.index(at: 500) == 2)
+    }
+
+    @Test func wakesOnlyWhenTheLineChanges() {
+        let now = Date(timeIntervalSince1970: 1000)
+        var playback = SpotifyPlayback(state: .playing, track: nil, position: 12, positionDate: now)
+        #expect(song.changes(during: playback) == [now, now + 2.25, now + 7.75])
+        playback.state = .paused
+        #expect(song.changes(during: playback) == [now])
+    }
+
+    @MainActor @Test func currentLineStaysInTheMiddle() {
+        for middle in [30.0, 60] {
+            let heights: [Int: CGFloat] = [3: 30, 4: 60, 5: middle, 6: 30, 7: 60, 8: 30, 2: 30]
+            let places = LyricsLinesView.places(heights: heights, current: 5, visible: 2, gap: 12, boxHeight: 206)
+            #expect(places[5] == .init(offset: 0, scale: 1, opacity: 1))
+            // Upcoming lines are below, and the extra ones are hidden.
+            #expect(places[6]!.offset < 0 && places[4]!.offset > 0)
+            #expect(places[2]!.opacity == 0 && places[8]!.opacity == 0)
+            for (index, place) in places where place.opacity > 0 && index != 5 {
+                #expect(abs(place.offset) + heights[index]! * 0.4 <= 103.5)
+            }
+            for index in 2..<8 {
+                let upper = places[index]!, lower = places[index + 1]!
+                #expect(upper.offset - heights[index]! * upper.scale / 2 > lower.offset + heights[index + 1]! * lower.scale / 2)
+            }
+        }
+    }
+
+    @MainActor @Test func nextLineSlidesAndAJumpDoesNot() {
+        let song = Lyrics(trackID: "x", lines: (0..<20).map { LyricLine(time: Double($0), text: "Line \($0)") })
+        let view = LyricsLinesView(frame: NSRect(x: 0, y: 0, width: 400, height: 206))
+        let style = LyricsLinesView.Style(settings: LyricsSettings(), color: .white, scale: 1)
+        func moving() -> Int { view.layer!.sublayers!.filter { $0.animation(forKey: "position") != nil }.count }
+        view.show(song, current: 3, style: style, moves: true)
+        #expect(view.layer!.sublayers!.count == 7 && moving() == 0)
+        view.show(song, current: 4, style: style, moves: true)
+        #expect(moving() == 7)
+        // The new line waits, hidden, without crossing the others.
+        let new = view.layer!.sublayers!.filter { $0.animation(forKey: "position") == nil }
+        #expect(new.count == 1 && new[0].opacity == 0)
+        view.show(song, current: 15, style: style, moves: true)
+        #expect(view.layer!.sublayers!.count == 7 && moving() == 0)
+        view.show(song, current: 16, style: style, moves: false)
+        #expect(moving() == 0)
+    }
+
+    @MainActor @Test func longLinesKeepToTwoRows() {
+        let style = LyricsLinesView.Style(settings: LyricsSettings(), color: .white, scale: 1)
+        let short = LyricsLinesView.fitted("Short", style: style, width: 400).1
+        let long = LyricsLinesView.fitted(String(repeating: "many words ", count: 30), style: style, width: 400).1
+        #expect(short > 20 && long <= 2 * short + 2)
+    }
+
+    @Test func ignoresOtherRecordings() {
+        let answers = [
+            LyricsService.Answer(duration: 240, syncedLyrics: "live"),
+            LyricsService.Answer(duration: 202, syncedLyrics: "close"),
+            LyricsService.Answer(duration: 200, syncedLyrics: nil),
+            LyricsService.Answer(duration: 201, syncedLyrics: "closest"),
+        ]
+        #expect(LyricsService.best(of: answers, duration: 200) == "closest")
+        #expect(LyricsService.best(of: answers, duration: 300) == nil)
+    }
+
+    @Test func remembersSongsAndTrims() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "LyricsTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let cache = LyricsCache(directory: folder, limit: 2)
+        await cache.save(song)
+        #expect(await cache.lyrics(for: "a") == song)
+        await cache.save(Lyrics(trackID: "b", lines: []))
+        #expect(await cache.lyrics(for: "b")?.lines.isEmpty == true)
+        await cache.save(Lyrics(trackID: "c", lines: []))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 2)
+    }
+
+    @MainActor @Test func settingsAreOffAndSaved() throws {
+        let name = "LyricsTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = AppSettings(defaults: defaults)
+        #expect(!settings.showLyrics)
+        settings.showLyrics = true
+        settings.lyrics.lineCount = 3
+        let again = AppSettings(defaults: defaults)
+        #expect(again.showLyrics && again.lyrics.lineCount == 3)
+    }
+}

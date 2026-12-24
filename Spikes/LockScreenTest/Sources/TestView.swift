@@ -50,7 +50,7 @@ struct TestView: View {
 
     private var panel: some View {
         VStack(spacing: 16) {
-            Text("LockWidg Lock Screen Test")
+            Text("Lockie Lock Screen Test")
                 .font(.headline)
 
             // Question 1: the window is visible and updating.

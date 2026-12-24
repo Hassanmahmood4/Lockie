@@ -23,6 +23,6 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>LockWidg controls Spotify to show and play your music.</string>
+	<string>Lockie controls Spotify to show and play your music.</string>
 </dict>
 </plist>
