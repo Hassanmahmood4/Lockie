@@ -150,4 +150,4 @@ Spikes/LockScreenTest/      throwaway app from step 1 that proved the lock scree
 
 ## Status
 
-Version 0.1.0 is released on GitHub. Build order steps 1 to 9 are done. Depth (step 10) is built and still has to be confirmed on the real lock screen. Remaining: featured wallpapers (step 10b), and a signed and notarised download, which needs a paid Apple Developer account. See `CLAUDE.md`.
+Version 0.1.0 is released on GitHub, and build order steps 1 to 10 are done. Remaining: a signed and notarised download, which needs a paid Apple Developer account. Featured wallpapers are planned for a later version. See `CLAUDE.md`.
