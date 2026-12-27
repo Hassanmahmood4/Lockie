@@ -59,7 +59,8 @@ private struct LyricsLines: NSViewRepresentable {
 
 /// Draws each line once, as a picture in its own layer. When the line changes,
 /// Core Animation slides and fades those pictures in the window server, so
-/// Lockie itself does no work while they move. They all keep one size: letters
+/// Lockie itself does no work while they move, except on the lock screen (see
+/// `movesItself`). They all keep one size: letters
 /// that grow or shrink look distorted on the way.
 final class LyricsLinesView: NSView {
     struct Style: Equatable {
@@ -90,7 +91,6 @@ final class LyricsLinesView: NSView {
     private(set) var current = 0
     private var drawnSize = CGSize.zero
     private var drawnPixels: CGFloat = 0
-    private var moves = false
     /// Gives each slide its own name, so a new one does not replace the last.
     private var slides = 0
 
@@ -135,7 +135,6 @@ final class LyricsLinesView: NSView {
         self.lyrics = lyrics
         self.style = style
         self.current = current
-        self.moves = moves
         // After a jump, for example when the song was dragged, the lines in
         // between are not there to slide.
         arrange(redraw: !isSame, slides: isSame && step == 1 && moves, fades: isSame)

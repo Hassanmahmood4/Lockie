@@ -89,7 +89,7 @@ Spikes/LockScreenTest/      throwaway app from step 1 that proved the lock scree
 
 ### Lyrics (`Services/LyricsService.swift`, `Views/LyricsView.swift`)
 - Off by default, Big View only. Timed lyrics come from **LRCLIB**, which gets the song's name, artist, album and length. No key is needed.
-- Answers are cached (500 songs). The view wakes only when the line changes, and Core Animation moves the lines.
+- Answers are cached (500 songs). The view wakes only when the line changes, and Core Animation moves the lines. On the lock screen its movement was not smooth, so there Lockie moves them itself, only during a slide.
 
 ### Depth (`Services/DepthService.swift`, `Clock/ClockDepth.swift`)
 - Vision's `VNGenerateForegroundInstanceMaskRequest` cuts out the wallpaper's subject on the Mac, once per picture, off the main thread. The last 30 masks are cached.
