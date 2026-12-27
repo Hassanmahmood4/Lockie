@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds a universal release of Lockie and packages it as build/release/Lockie.dmg.
+# Builds a release of Lockie for Apple silicon and packages it as build/release/Lockie.dmg.
 #
 # Without DEVELOPER_ID the app is signed ad hoc, so macOS asks people to approve
 # it the first time. It never uses a development certificate, which would show

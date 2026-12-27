@@ -38,6 +38,7 @@ Lockie is an early version. The pictures here show the real app with a demo wall
 
 ## Requirements
 
+- A Mac with Apple silicon (M1 or later). Intel Macs are not supported.
 - macOS 26 or later
 - The Spotify desktop app. A Premium account is not needed.
 - To build: Xcode with the macOS 26 SDK or later, and [XcodeGen](https://github.com/yonaskolb/XcodeGen)

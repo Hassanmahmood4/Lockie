@@ -25,7 +25,7 @@ It is inspired by Canopy and Ambient. Match their quality, but never copy their 
 
 | Area | Choice |
 | --- | --- |
-| Platform | macOS 26 or later only. No fallbacks for older versions |
+| Platform | macOS 26 or later, Apple silicon only (user's choice, 2026-12-27). No fallbacks for older versions or Intel Macs |
 | Language | Swift 6, strict concurrency |
 | Interface | SwiftUI, with AppKit for windows |
 | Project | XcodeGen (`project.yml`), so the project file is never edited by hand |
@@ -47,7 +47,7 @@ xcodebuild -project Lockie.xcodeproj -scheme Lockie -derivedDataPath build test
 open build/Build/Products/Debug/Lockie.app
 ```
 
-`Tools/make-dmg.sh` builds the universal release and packages `build/release/Lockie.dmg` (`--app-only` skips the disk image). It signs ad hoc unless `DEVELOPER_ID` is set, never with the development certificate, whose signature shows the owner's email. Release work happens on the `release` branch (user's choice, 2026-12-27).
+`Tools/make-dmg.sh` builds the release and packages `build/release/Lockie.dmg` (`--app-only` skips the disk image). It signs ad hoc unless `DEVELOPER_ID` is set, never with the development certificate, whose signature shows the owner's email. Release work happens on the `release` branch (user's choice, 2026-12-27).
 
 ## Structure
 
