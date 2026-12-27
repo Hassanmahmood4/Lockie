@@ -35,8 +35,8 @@ targets:
       path: Lockie/Info.plist
       properties:
         CFBundleDisplayName: Lockie
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "0.1.1"
+        CFBundleVersion: "4"
         LSUIElement: true
         NSAppleEventsUsageDescription: Lockie controls Spotify to show and play your music.
     entitlements:
