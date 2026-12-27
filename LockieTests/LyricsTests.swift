@@ -105,8 +105,17 @@ struct LyricsTests {
         #expect(!view.isSliding && brightest().position == middle && brightest().opacity == 1)
         #expect(LyricsLinesView.remaining(after: 0) == 1 && LyricsLinesView.remaining(after: LyricsLinesView.slideLength) < 0.001)
 
-        // A jump while lines slide stops them.
+        // Closing the window during a slide stops it, or it would never end.
+        let window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
         view.show(song, current: 6, style: style, moves: true)
+        #expect(view.isSliding)
+        window.contentView = nil
+        #expect(!view.isSliding)
+
+        // A jump while lines slide stops them.
+        view.show(song, current: 7, style: style, moves: true)
         view.show(song, current: 15, style: style, moves: true)
         #expect(!view.isSliding)
     }

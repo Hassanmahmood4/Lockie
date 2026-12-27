@@ -90,6 +90,9 @@ final class LockScreenHost {
         timer.stop()
         controller.window?.orderOut(nil)
         controller.close()
+        // Takes the view out of its window, which stops a slide of the lyrics
+        // that is not over yet.
+        controller.window?.contentViewController = nil
         services.endObserving()
         logger.info("Lock screen view removed")
     }
