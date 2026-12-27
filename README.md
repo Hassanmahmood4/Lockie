@@ -1,0 +1,98 @@
+<p align="center">
+  <img src="Lockie/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" alt="Lockie app icon">
+</p>
+
+<h1 align="center">Lockie</h1>
+
+<p align="center">A Spotify player and a Liquid Glass clock for your Mac's lock screen.</p>
+
+Lockie is a native Mac app that lives in the menu bar. When you lock your Mac, it shows what is playing on Spotify, a clock you can shape to your taste, the weather and your battery. The same view can also fill the screen while the Mac is unlocked.
+
+Lockie is still in development. There is no ready-made download yet, so you need to build it yourself.
+
+## Features
+
+- **Two player views.** A small glass player, or a Big View with large artwork over a blurred background. Click the artwork to move between them.
+- **Full control from the lock screen.** Play, pause, skip, seek, loop and change the volume.
+- **Seven clock styles.** Standard, Stretch, Serif, Tall, Quiet, Stack and Dial, in glass or solid, with your own size and colour.
+- **Depth.** The subject of your wallpaper can sit in front of the clock.
+- **Synced lyrics.** Optional, line by line, in the Big View.
+- **On-screen editor.** Resize the clock by dragging its corner, and place the artwork, player and lyrics on a grid.
+- **Weather and battery.** Pick a city by name. Lockie never asks for your location.
+- **Display times.** Choose when the Mac locks, and how long the display stays on.
+- **Light on energy.** Nothing is animated or refreshed while Lockie is hidden.
+
+## Requirements
+
+- macOS 26 or later
+- The Spotify desktop app. A Premium account is not needed.
+- To build: Xcode with the macOS 26 SDK or later, and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+
+## Build
+
+```bash
+brew install xcodegen
+git clone https://github.com/Hassanmahmood4/Lockie.git
+cd Lockie
+xcodegen generate
+xcodebuild -project Lockie.xcodeproj -scheme Lockie -configuration Debug -derivedDataPath build build
+open build/Build/Products/Debug/Lockie.app
+```
+
+Builds are signed ad hoc by default, so macOS may ask for permissions again after each build. To use your own certificate, create `Config/Local.xcconfig`. Git ignores this file.
+
+```
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM = <your team ID>
+```
+
+Run the tests with:
+
+```bash
+xcodebuild -project Lockie.xcodeproj -scheme Lockie -derivedDataPath build test
+```
+
+## First steps
+
+1. Open Spotify, then choose **Allow Spotify Access** from Lockie's menu bar icon.
+2. Turn off the Mac's own large clock, so the two do not overlap. Search System Settings for "large clock" and set **Show large clock** to **Never**.
+3. Choose your clock in **Settings**, or use **Edit on Screen**.
+4. Lock your Mac with Control-Command-Q.
+
+To open the full-screen view while unlocked, press Control-Option-Command-L. Press Escape to close it. You can change the shortcut in Settings.
+
+## Good to know
+
+- **The lock screen uses private system features.** macOS has no public way for an app to draw there. Lockie uses [SkyLightWindow](https://github.com/Lakr233/SkyLightWindow), and a macOS update could break this part. The full-screen view does not depend on it.
+- **Your password stays private.** Lockie never reads the password field or records what you type.
+- **Main display only.** Other displays do not show Lockie yet.
+- **Depth depends on the wallpaper.** It needs a clear subject, and it hides when the subject would cover too much of the clock.
+
+## Privacy
+
+Lockie has no account, no analytics and no server of its own. It connects to the internet only for:
+
+| What | Service | What is sent |
+| --- | --- | --- |
+| Weather | [Open-Meteo](https://open-meteo.com) | The city you search for and its coordinates |
+| Album artwork | Spotify's image server | The artwork's address |
+| Lyrics, only if turned on | [LRCLIB](https://lrclib.net) | The song's name, artist, album and length |
+
+The wallpaper's subject is found on your Mac, and the picture never leaves it. Screen Recording permission is optional. Lockie uses it only to take a still picture of a wallpaper whose file is missing.
+
+## How it is built
+
+Swift 6 and SwiftUI, with AppKit for the windows. [TECH_STACK.md](TECH_STACK.md) explains the structure and the main technical choices.
+
+## Credits
+
+- Weather data by [Open-Meteo](https://open-meteo.com)
+- Lyrics by [LRCLIB](https://lrclib.net)
+- Lock screen window by [SkyLightWindow](https://github.com/Lakr233/SkyLightWindow), MIT licence
+- Inspired by Canopy and Ambient
+
+Lockie is not affiliated with Spotify or Apple.
+
+## Licence
+
+A licence has not been chosen yet. Until then, all rights are reserved.
