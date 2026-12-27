@@ -229,6 +229,13 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - Global shortcut: Carbon `RegisterEventHotKey`, which needs no Accessibility permission.
 - Keep awake: `ProcessInfo.beginActivity` with `.idleDisplaySleepDisabled`.
 
+### Featured wallpapers
+
+- Eight categories, 3 wallpapers each (user's choice, 2026-12-27): Mountains, Ocean, Space, Cities, Wildlife, Botanical, Anime, Snowboard & Ski.
+- Choose every picture with Depth in mind: one clear, centred subject whose top reaches only the lower part of the clock (about 10-30% of its shape), calm space above it, and nothing important behind the player.
+- Landscape, ideally 5120 px wide or more. Only pictures we may redistribute in an open source app. Anime means original anime-style art, never characters or frames from existing shows.
+- Proposed, not yet confirmed by the user: ship a hand-checked cut-out with each picture, and set the Mac's real wallpaper when one is chosen.
+
 ### Depth
 
 - Places the wallpaper's subject in front of the clock.
@@ -274,6 +281,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 - [x] **7. Settings window.** All preferences saved between launches, open at login, idle start.
 - [x] **8. On-screen editor.** Corner handle and bottom bar.
 - [x] **9. Lock screen.** The real `LockScreenHost`, using the findings from step 1, with a switch to turn it off.
+- [ ] **9b. Featured wallpapers.** Before Depth. See "Featured wallpapers".
 - [ ] **10. Depth.** Ship without it if it is unreliable.
 - [ ] **11. Release.** README, licence, app icon, signed and notarised download, GitHub release.
 
@@ -295,7 +303,7 @@ Other notes:
 
 ## Not in version 1
 
-Live wallpapers, custom backgrounds, Apple Music and other players, calendar, countdowns, system stats, and different content on each display.
+Live wallpapers, custom backgrounds (other than the featured wallpapers), Apple Music and other players, calendar, countdowns, system stats, and different content on each display.
 
 ## Ask me when it matters
 
