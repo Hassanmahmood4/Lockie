@@ -18,7 +18,7 @@ It is inspired by Canopy and Ambient. Match their quality, but never copy their 
 ### Git
 
 - Commit only when I ask, once per finished step, with a short imperative message.
-- Commit under my git identity. Never add Claude as author or co-author, and never add attribution lines to commits or pull requests.
+- Commit under my git identity, with Claude as co-author in a `Co-Authored-By` line (user's choice, 2026-12-27, replacing the earlier rule against it).
 - No emojis in code, commits, the README or the interface.
 
 ## Stack
@@ -311,5 +311,5 @@ Live wallpapers, custom backgrounds (other than the featured wallpapers), Apple 
 ## Ask me when it matters
 
 - What to ship if the lock screen test fails: a full-screen app only, or a different approach. Ask after step 1.
-- MIT or GPL licence. Ask at step 11.
+- Licence: MIT, chosen 2026-12-27.
 - Whether I have a paid Apple Developer account, which notarisation needs. Ask at step 11.

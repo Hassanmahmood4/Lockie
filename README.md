@@ -95,4 +95,4 @@ Lockie is not affiliated with Spotify or Apple.
 
 ## Licence
 
-A licence has not been chosen yet. Until then, all rights are reserved.
+[MIT](LICENSE)
