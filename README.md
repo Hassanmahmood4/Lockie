@@ -8,7 +8,15 @@
 
 Lockie is a native Mac app that lives in the menu bar. When you lock your Mac, it shows what is playing on Spotify, a clock you can shape to your taste, the weather and your battery. The same view can also fill the screen while the Mac is unlocked.
 
-Lockie is still in development. There is no ready-made download yet, so you need to build it yourself.
+![The Small Player over a wallpaper of a lighthouse, which stands in front of the clock](docs/images/small-player.jpg)
+
+Lockie is an early version. The pictures here show the real app with a demo wallpaper, song and lyrics.
+
+## Download
+
+1. Get `Lockie.dmg` from the [latest release](https://github.com/Hassanmahmood4/Lockie/releases/latest), open it and drag Lockie into Applications.
+2. Open Lockie. It is not notarised yet, so macOS says it was not opened. Click **Done**.
+3. Go to System Settings > Privacy & Security, scroll down to the message about Lockie, and click **Open Anyway**.
 
 ## Features
 
@@ -21,6 +29,12 @@ Lockie is still in development. There is no ready-made download yet, so you need
 - **Weather and battery.** Pick a city by name. Lockie never asks for your location.
 - **Display times.** Choose when the Mac locks, and how long the display stays on.
 - **Light on energy.** Nothing is animated or refreshed while Lockie is hidden.
+
+![The Big View with large artwork and synced lyrics](docs/images/big-view.jpg)
+
+<p align="center">
+  <img src="docs/images/settings.png" width="600" alt="Lockie's settings, with a live preview and seven clock styles">
+</p>
 
 ## Requirements
 
