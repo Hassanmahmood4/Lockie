@@ -11,6 +11,8 @@ struct LyricsView: View {
     let settings: LyricsSettings
     let color: Color
     let scale: CGFloat
+    /// On the lock screen. See `LyricsLinesView.movesItself`.
+    var movesItself = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.playerPaused) private var paused
@@ -26,7 +28,8 @@ struct LyricsView: View {
                 lyrics: lyrics,
                 current: current,
                 style: LyricsLinesView.Style(settings: settings, color: NSColor(color), scale: scale),
-                moves: !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
+                moves: !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled,
+                movesItself: movesItself
             )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Lyrics")
@@ -44,10 +47,12 @@ private struct LyricsLines: NSViewRepresentable {
     let current: Int
     let style: LyricsLinesView.Style
     let moves: Bool
+    let movesItself: Bool
 
     func makeNSView(context: Context) -> LyricsLinesView { LyricsLinesView() }
 
     func updateNSView(_ view: LyricsLinesView, context: Context) {
+        view.movesItself = movesItself
         view.show(lyrics, current: current, style: style, moves: moves)
     }
 }
@@ -88,6 +93,30 @@ final class LyricsLinesView: NSView {
     private var moves = false
     /// Gives each slide its own name, so a new one does not replace the last.
     private var slides = 0
+
+    /// Moves the lines from here, frame by frame, instead of leaving it to the
+    /// window server. On the lock screen the window server's own animation
+    /// was not smooth (seen on macOS 27.2). It costs more, so only there.
+    var movesItself = false
+
+    private struct Slide {
+        /// How far the line still had to go when the slide began.
+        let offset: CGFloat
+        let opacity: Float
+        let start: CFTimeInterval
+    }
+
+    private struct Moving {
+        let layer: CALayer
+        let position: CGPoint
+        let opacity: Float
+        var slides: [Slide]
+    }
+
+    private var moving: [ObjectIdentifier: Moving] = [:]
+    /// Runs only while a line slides.
+    private var frames: CADisplayLink?
+    var isSliding: Bool { !moving.isEmpty }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -133,6 +162,7 @@ final class LyricsLinesView: NSView {
         if redraw {
             rows.values.forEach { $0.layer.removeFromSuperlayer() }
             rows.removeAll()
+            stopSliding()
             drawnSize = bounds.size
             drawnPixels = pixels
         } else if !slides, fades {
@@ -157,6 +187,7 @@ final class LyricsLinesView: NSView {
         let kept = current - around - 1...current + around + 1
         for (index, row) in rows where !(slides ? kept : wanted).contains(index) {
             row.layer.removeFromSuperlayer()
+            moving[ObjectIdentifier(row.layer)] = nil
             rows[index] = nil
         }
 
@@ -200,6 +231,11 @@ final class LyricsLinesView: NSView {
         // Rests on whole pixels, so the text stays sharp.
         let half = layer.bounds.height / 2
         let position = CGPoint(x: bounds.midX, y: wholePixels(bounds.midY + place.offset - half) + half)
+        if animated, movesItself {
+            slide(layer, to: position, opacity: place.opacity)
+            return
+        }
+        moving[ObjectIdentifier(layer)] = nil
         if animated {
             let old = layer.position
             animate(layer, "position", from: NSValue(point: CGPoint(x: old.x - position.x, y: old.y - position.y)), to: NSValue(point: .zero))
@@ -229,6 +265,70 @@ final class LyricsLinesView: NSView {
         animation.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
         slides += 1
         layer.add(animation, forKey: "\(key) \(slides)")
+    }
+
+    // MARK: Moving without the window server
+
+    private func slide(_ layer: CALayer, to position: CGPoint, opacity: Float) {
+        let id = ObjectIdentifier(layer)
+        let last = moving[id]
+        let slide = Slide(
+            offset: (last?.position.y ?? layer.position.y) - position.y,
+            opacity: (last?.opacity ?? layer.opacity) - opacity,
+            start: CACurrentMediaTime()
+        )
+        // Blends with a slide that is not over yet, like the one above.
+        moving[id] = Moving(layer: layer, position: position, opacity: opacity, slides: (last?.slides ?? []) + [slide])
+        guard frames == nil, window != nil else { return }
+        let link = displayLink(target: self, selector: #selector(nextFrame))
+        let rate = Self.frameRate(screen: window?.screen?.maximumFramesPerSecond)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        link.add(to: .main, forMode: .common)
+        frames = link
+    }
+
+    @objc private func nextFrame(_ link: CADisplayLink) { place(at: link.targetTimestamp) }
+
+    /// Puts every moving line where it belongs at that time.
+    func place(at time: CFTimeInterval) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (id, var line) in moving {
+            line.slides.removeAll { time - $0.start >= Self.slideLength }
+            var position = line.position
+            var opacity = line.opacity
+            for slide in line.slides {
+                let left = Self.remaining(after: time - slide.start)
+                position.y += slide.offset * left
+                opacity += slide.opacity * Float(left)
+            }
+            line.layer.position = position
+            line.layer.opacity = opacity
+            moving[id] = line.slides.isEmpty ? nil : line
+        }
+        CATransaction.commit()
+        if moving.isEmpty { stopSliding() }
+    }
+
+    private func stopSliding() {
+        moving.removeAll()
+        frames?.invalidate()
+        frames = nil
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        // The display link keeps this view alive until it is stopped.
+        if newWindow == nil { place(at: .infinity) }
+    }
+
+    /// By then, less than a thousandth of the way is left.
+    static let slideLength: CFTimeInterval = 1.2
+
+    /// The share of the way still to go: the same spring as above.
+    static func remaining(after time: CFTimeInterval) -> CGFloat {
+        let progress = 2 * Double.pi / Double(response) * max(time, 0)
+        return (1 + progress) * exp(-progress)
     }
 
     /// 60 frames a second, also on a 120 Hz screen. There, macOS could not
