@@ -78,6 +78,39 @@ struct LyricsTests {
         #expect(moving() == 0)
     }
 
+    @MainActor @Test func movesTheLinesItselfOnTheLockScreen() async throws {
+        let song = Lyrics(trackID: "x", lines: (0..<20).map { LyricLine(time: Double($0), text: "Line \($0)") })
+        let view = LyricsLinesView(frame: NSRect(x: 0, y: 0, width: 400, height: 235))
+        view.movesItself = true
+        let style = LyricsLinesView.Style(settings: LyricsSettings(), color: .white, scale: 1)
+        func brightest() -> CALayer { view.layer!.sublayers!.max { $0.opacity < $1.opacity }! }
+        view.show(song, current: 3, style: style, moves: true)
+        #expect(!view.isSliding)
+        let old = brightest(), middle = old.position
+
+        view.show(song, current: 4, style: style, moves: true)
+        #expect(view.isSliding && old.animationKeys() == nil && old.position == middle)
+        try await Task.sleep(for: .seconds(0.2))
+        view.place(at: CACurrentMediaTime())
+        let halfway = old.position.y
+        #expect(halfway > middle.y && old.opacity < 1 && old.opacity > 0.45)
+
+        // A quick next line carries on from there, without a jump.
+        view.show(song, current: 5, style: style, moves: true)
+        view.place(at: CACurrentMediaTime())
+        #expect(abs(old.position.y - halfway) < 2)
+
+        // Everything ends exactly in its place, and then nothing runs.
+        view.place(at: CACurrentMediaTime() + 5)
+        #expect(!view.isSliding && brightest().position == middle && brightest().opacity == 1)
+        #expect(LyricsLinesView.remaining(after: 0) == 1 && LyricsLinesView.remaining(after: LyricsLinesView.slideLength) < 0.001)
+
+        // A jump while lines slide stops them.
+        view.show(song, current: 6, style: style, moves: true)
+        view.show(song, current: 15, style: style, moves: true)
+        #expect(!view.isSliding)
+    }
+
     @MainActor @Test func keepsASteadyFrameRate() {
         #expect(LyricsLinesView.frameRate(screen: 120) == 60)
         #expect(LyricsLinesView.frameRate(screen: 60) == 60)

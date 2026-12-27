@@ -96,7 +96,7 @@ struct AmbientView: View {
                         .environment(\.playerPaused, dimmed)
                         .transition(.opacity)
                     if let frame = bigView?.lyrics, let lyrics = shownLyrics {
-                        LyricsView(lyrics: lyrics, playback: spotify.playback, settings: services.settings.lyrics, color: lyricsColor, scale: scale)
+                        LyricsView(lyrics: lyrics, playback: spotify.playback, settings: services.settings.lyrics, color: lyricsColor, scale: scale, movesItself: context == .lockScreen)
                             .padding(.top, frame.minY * scale)
                             .offset(x: frame.midX * scale)
                             .environment(\.playerPaused, dimmed)
