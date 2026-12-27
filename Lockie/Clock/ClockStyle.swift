@@ -105,6 +105,8 @@ struct ClockSettings: Codable, Hashable, Sendable {
     var customColor = CustomColor.standard
     var showsWeather = true
     var showsBattery = true
+    /// The wallpaper's subject in front of the clock. Small Player only.
+    var showsDepth = true
 
     static let compactDefault = ClockSettings(size: 160)
     static let fullDefault = ClockSettings(size: 120)
@@ -159,6 +161,7 @@ struct ClockSettings: Codable, Hashable, Sendable {
         customColor = (try? container.decodeIfPresent(CustomColor.self, forKey: .customColor)) ?? fallback.customColor
         showsWeather = try container.decodeIfPresent(Bool.self, forKey: .showsWeather) ?? fallback.showsWeather
         showsBattery = try container.decodeIfPresent(Bool.self, forKey: .showsBattery) ?? fallback.showsBattery
+        showsDepth = try container.decodeIfPresent(Bool.self, forKey: .showsDepth) ?? fallback.showsDepth
     }
 }
 

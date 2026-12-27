@@ -80,6 +80,9 @@ struct ClockSettingsPane: View {
                 if services.battery.hasBattery {
                     Toggle("Battery", isOn: binding(\.showsBattery))
                 }
+                if layout == .compact {
+                    DepthToggle(services: services, isOn: binding(\.showsDepth))
+                }
             }
 
             Section {
@@ -93,6 +96,25 @@ struct ClockSettingsPane: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// The Depth switch, with the reason when it has no effect.
+private struct DepthToggle: View {
+    let services: AmbientServices
+    @Binding var isOn: Bool
+
+    var body: some View {
+        let image = services.wallpaper.image
+        let status = ClockDepth.status(services: services, size: NSScreen.screens.first?.frame.size ?? AmbientLayout.designSize)
+
+        Toggle(isOn: $isOn) {
+            Text("Depth")
+            Text(status.explanation)
+        }
+        .disabled(status.isUnavailable)
+        // Also while it is off, to know whether there is a subject at all.
+        .task(id: image.map { ObjectIdentifier($0) }) { services.depth.prepare(image) }
     }
 }
 

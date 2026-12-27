@@ -22,6 +22,10 @@ protocol WallpaperServicing: AnyObject, Observable {
     var tint: Color? { get }
     /// True when the picture's file was moved, deleted or cannot be read.
     var isFileUnavailable: Bool { get }
+    /// True when macOS surely shows this same still picture on the lock
+    /// screen. False for aerials, pictures that change during the day and
+    /// other apps' live wallpapers, where a cut-out would not line up.
+    var matchesLockScreen: Bool { get }
 
     /// Reloads if the desktop picture changed. Call when a view appears.
     func refresh()
@@ -41,6 +45,7 @@ final class WallpaperService: WallpaperServicing {
     private(set) var fillColor = NSColor.black
     private(set) var tint: Color?
     private(set) var isFileUnavailable = false
+    private(set) var matchesLockScreen = false
 
     @ObservationIgnored private var loadedKey: String?
     @ObservationIgnored private var request = 0
@@ -80,6 +85,7 @@ final class WallpaperService: WallpaperServicing {
                 self.tint = result.rgb.map(Self.clockTint)
             }
             self.isFileUnavailable = !result.opened && result.url != nil
+            self.matchesLockScreen = result.image != nil && result.isStill
             if self.isFileUnavailable, result.image == nil, let url = result.url {
                 self.captureOnce(url)
             }
@@ -137,13 +143,16 @@ final class WallpaperService: WallpaperServicing {
         let rgb: ArtworkTint.RGB?
         /// False when the file is gone or unreadable, even if a copy shows.
         let opened: Bool
+        /// See `matchesLockScreen`.
+        let isStill: Bool
     }
 
     nonisolated private static func load(systemURL: URL?, displayID: CGDirectDisplayID?, pixels: Int, unless loaded: String?) async -> LoadResult? {
         // The picture chosen last, from the wallpaper store. The system's
         // answer is only the fallback: while another app is full screen, it
         // gives that Space's old picture, not the desktop's.
-        let url = displayID.flatMap(WallpaperStore.imageURL(forDisplay:)) ?? systemURL
+        let stored = displayID.flatMap(WallpaperStore.imageURL(forDisplay:))
+        let url = stored ?? systemURL
         // The store is rewritten on every Space change, so its own date is
         // not part of the key.
         let key = "\(url?.path ?? "")|\(modified(url))|\(pixels)"
@@ -159,7 +168,7 @@ final class WallpaperService: WallpaperServicing {
         if let url, let original { copies.save(original, for: url) }
         let image = original ?? url.flatMap { decode(copies.location(for: $0), maxPixels: pixels) }
         if let url, original == nil, image != nil { copies.touch(url) }
-        return LoadResult(key: key, url: url, image: image, rgb: image.flatMap(ArtworkTint.tint(from:)), opened: original != nil)
+        return LoadResult(key: key, url: url, image: image, rgb: image.flatMap(ArtworkTint.tint(from:)), opened: original != nil, isStill: stored.map(isStill) ?? false)
     }
 
     /// Follows the wallpaper for as long as the app runs, so a picture is
@@ -197,6 +206,14 @@ final class WallpaperService: WallpaperServicing {
         guard observers == 0 else { return }
         if let spaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver) }
         spaceObserver = nil
+    }
+
+    nonisolated private static func isStill(_ url: URL) -> Bool {
+        guard url.pathExtension.lowercased() != "mov", !WallpaperStore.isAerial(url) else { return false }
+        // Pictures that follow the time of day hold several in one file. A
+        // file that is gone has only one, its copy.
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return true }
+        return CGImageSourceGetCount(source) <= 1
     }
 
     nonisolated private static func modified(_ url: URL?) -> TimeInterval {

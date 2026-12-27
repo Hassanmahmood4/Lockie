@@ -60,7 +60,7 @@ struct ProgressDragTests {
         let settings = AppSettings(defaults: try #require(UserDefaults(suiteName: "ProgressDragTests")))
         settings.resetClock(for: layout)
         let services = AmbientServices(
-            spotify: spotify, wallpaper: WallpaperService(), battery: FakeBatteryService(),
+            spotify: spotify, wallpaper: WallpaperService(), depth: FakeDepthService(), battery: FakeBatteryService(),
             weather: FakeWeatherService(), volume: FakeVolumeService(), lyrics: FakeLyricsService(), settings: settings, state: AmbientState(settings: settings)
         )
         services.state.playerLayout = layout

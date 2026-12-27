@@ -5,6 +5,7 @@ import SwiftUI
 struct AmbientServices {
     let spotify: any SpotifyServicing
     let wallpaper: any WallpaperServicing
+    let depth: any DepthServicing
     let battery: any BatteryServicing
     let weather: any WeatherServicing
     let volume: any VolumeServicing
@@ -49,6 +50,7 @@ struct AmbientView: View {
     @Namespace private var artworkNamespace
     @Namespace private var glassNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var spotify: any SpotifyServicing { services.spotify }
     private var state: AmbientState { services.state }
@@ -81,7 +83,8 @@ struct AmbientView: View {
                     wallpaperTint: services.wallpaper.tint ?? .white,
                     weather: services.weather,
                     battery: services.battery,
-                    scale: scale
+                    scale: scale,
+                    depth: clockLayout == .compact ? depth(size: geometry.size) : nil
                 )
                 .id(clockLayout)
                 .transition(.opacity)
@@ -102,14 +105,32 @@ struct AmbientView: View {
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
+            .coordinateSpace(.named(ClockDepth.space))
             .animation(.easeInOut(duration: 0.5), value: mode)
             .animation(.easeInOut(duration: 0.4), value: shownLyrics?.trackID)
         }
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
+        .task(id: depthImage.map { ObjectIdentifier($0) }) { services.depth.prepare(depthImage) }
         .task(id: lyricsTrack?.id) {
             if let track = lyricsTrack { await services.lyrics.load(for: track) }
         }
+    }
+
+    // MARK: Depth
+
+    /// Off with Increase Contrast, as nothing should cover the time then.
+    private func depth(size: CGSize) -> ClockDepth? {
+        guard contrast != .increased, context != .lockScreen || services.wallpaper.matchesLockScreen,
+              case .shown(let depth) = ClockDepth.status(services: services, size: size)
+        else { return nil }
+        return depth
+    }
+
+    /// The picture to find a subject in. Nil while Depth is off, so Vision
+    /// only runs when it is needed.
+    private var depthImage: CGImage? {
+        services.settings.compactClock.showsDepth ? services.wallpaper.image : nil
     }
 
     // MARK: Lyrics
@@ -271,6 +292,7 @@ struct WallpaperView: View {
         services: AmbientServices(
             spotify: FakeSpotifyService(),
             wallpaper: WallpaperService(),
+            depth: FakeDepthService(),
             battery: FakeBatteryService(),
             weather: FakeWeatherService(),
             volume: FakeVolumeService(),

@@ -276,6 +276,18 @@ struct ScreenEditorView: View {
                 .labelStyle(.iconOnly)
                 .help("Battery")
             }
+
+            if layout == .compact {
+                let status = ClockDepth.status(services: services, size: NSScreen.screens.first?.frame.size ?? AmbientLayout.designSize)
+                Toggle(isOn: binding(\.showsDepth)) {
+                    Label("Depth", systemImage: "square.2.layers.3d")
+                }
+                .toggleStyle(.button)
+                .labelStyle(.iconOnly)
+                .disabled(status.isUnavailable)
+                .help("Depth: \(status.explanation)")
+                .task(id: services.wallpaper.image.map { ObjectIdentifier($0) }) { services.depth.prepare(services.wallpaper.image) }
+            }
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 12)

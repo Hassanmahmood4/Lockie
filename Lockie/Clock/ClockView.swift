@@ -49,6 +49,9 @@ struct ClockBlock: View {
     let weather: any WeatherServicing
     let battery: any BatteryServicing
     let scale: CGFloat
+    /// The wallpaper's subject, drawn over the numerals only, so the date,
+    /// weather and battery always stay readable.
+    var depth: ClockDepth?
 
     // Design points.
     static let dateHeight: CGFloat = 26
@@ -75,6 +78,7 @@ struct ClockBlock: View {
                 .frame(height: Self.dateHeight * scale)
 
                 ClockFace(glyphs: glyphs, settings: settings, color: color, scale: scale)
+                    .overlay { DepthOverlay(depth: depth, scale: scale) }
                     .accessibilityElement()
                     .accessibilityLabel(Text(context.date, format: .dateTime.hour().minute()))
 

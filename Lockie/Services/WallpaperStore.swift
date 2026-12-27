@@ -35,6 +35,10 @@ enum WallpaperStore {
     private static let aerials = folder.deletingLastPathComponent()
         .appendingPathComponent("aerials", isDirectory: true)
 
+    nonisolated static func isAerial(_ url: URL) -> Bool {
+        url.path.hasPrefix(aerials.path + "/")
+    }
+
     /// The picture most recently set for the display. The file may be gone.
     nonisolated static func imageURL(forDisplay displayID: CGDirectDisplayID) -> URL? {
         guard let data = try? Data(contentsOf: indexURL) else { return nil }
