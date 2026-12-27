@@ -18,6 +18,7 @@ It is inspired by Canopy and Ambient. Match their quality, but never copy their 
 ### Git
 
 - Commit only when I ask, once per finished step, with a short imperative message.
+- Under the title, say in a sentence or two what changed in the app and why. Never quote my prompts (user's choice, 2026-12-27).
 - Commit under my git identity, with Claude as co-author in a `Co-Authored-By` line (user's choice, 2026-12-27, replacing the earlier rule against it).
 - No emojis in code, commits, the README or the interface.
 
