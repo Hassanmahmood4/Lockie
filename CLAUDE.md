@@ -221,7 +221,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 - LRCLIB (`https://lrclib.net/api/get`, then `/api/search` with a length within 3 seconds). No key. It gets the song's name, artist, album and length, and Settings says so and credits it.
 - Answers are kept in Caches (500 songs). Songs without lyrics are asked for again after a week.
-- Lyrics are copyrighted. Decide at step 11 whether the public release keeps this feature.
+- Lyrics are copyrighted. The public release keeps this feature, off by default (user's choice, 2026-12-27).
 
 ### Other system features
 
@@ -315,4 +315,5 @@ Live wallpapers, custom backgrounds (other than the featured wallpapers), Apple 
 
 - What to ship if the lock screen test fails: a full-screen app only, or a different approach. Ask after step 1.
 - Licence: MIT, chosen 2026-12-27.
+- Downloads: the Lockie and Tray repos stay private until both are complete, then the user makes them public (2026-12-27). The website's download buttons already point at their releases and start to work then. Do not make a separate downloads repo.
 - Whether I have a paid Apple Developer account, which notarisation needs. Ask at step 11.
