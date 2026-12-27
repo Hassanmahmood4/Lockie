@@ -14,9 +14,14 @@ Lockie is an early version. The pictures here show the real app with a demo wall
 
 ## Download
 
-1. Get `Lockie.dmg` from the [latest release](https://github.com/Hassanmahmood4/Lockie/releases/latest), open it and drag Lockie into Applications.
-2. Open Lockie. It is not notarised yet, so macOS says it was not opened. Click **Done**.
-3. Go to System Settings > Privacy & Security, scroll down to the message about Lockie, and click **Open Anyway**.
+1. Download `Lockie.dmg` from the [latest release](https://github.com/Hassanmahmood4/Lockie/releases/latest) and open it.
+2. Drag Lockie into Applications.
+
+   <img src="docs/images/install.png" width="560" alt="The install window: an arrow points from Lockie to the Applications folder, above a large record">
+
+3. Open Lockie from Applications. It is not notarised yet, so macOS says it was not opened. Click **Done**.
+4. Go to System Settings > Privacy & Security, scroll down to the message about Lockie, and click **Open Anyway**. You only need to do this once for each version.
+5. Eject the Lockie disk in Finder, then follow the [first steps](#first-steps).
 
 ## Features
 

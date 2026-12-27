@@ -1,6 +1,6 @@
-// Draws the background of the Lockie.dmg window: the gold of the record's
-// label, with grooves around the app, an arrow to Applications and a hint for
-// the first launch. Tools/make-dmg.sh runs it.
+// Draws the background of the Lockie.dmg window: the website's pink,
+// an arrow from the app to Applications, and a large record rising from the
+// bottom with a hint for the first launch. Tools/make-dmg.sh runs it.
 //
 //   swift Tools/make-dmg-background.swift <out-1x.png> <out-2x.png>
 //
@@ -22,10 +22,10 @@ func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> NSColor {
 
 let ink = color(0x17131C)
 
-func text(_ string: String, size fontSize: CGFloat, weight: NSFont.Weight, centreY: CGFloat) {
+func text(_ string: String, size fontSize: CGFloat, weight: NSFont.Weight, color: NSColor = ink, centreY: CGFloat) {
     let attributes: [NSAttributedString.Key: Any] = [
         .font: NSFont.systemFont(ofSize: fontSize, weight: weight),
-        .foregroundColor: ink,
+        .foregroundColor: color,
     ]
     let bounds = (string as NSString).size(withAttributes: attributes)
     (string as NSString).draw(
@@ -34,18 +34,45 @@ func text(_ string: String, size fontSize: CGFloat, weight: NSFont.Weight, centr
     )
 }
 
-func draw() {
-    NSGradient(starting: color(0xFFDC78), ending: color(0xFFBE55))!
-        .draw(in: NSRect(origin: .zero, size: size), angle: -90)
+/// The vinyl of the app icon. Only its top edge is in the window.
+func drawRecord(centre: NSPoint, radius: CGFloat) {
+    func circle(_ radius: CGFloat) -> NSBezierPath {
+        NSBezierPath(ovalIn: NSRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2))
+    }
 
-    // Grooves, fading as they leave the app.
-    let app = NSPoint(x: 180, y: 200)
-    for radius in stride(from: CGFloat(86), through: 520, by: 14) {
-        color(0xB4540A, 0.2 * (1 - radius / 540)).setStroke()
-        let ring = NSBezierPath(ovalIn: NSRect(x: app.x - radius, y: app.y - radius, width: radius * 2, height: radius * 2))
+    NSGraphicsContext.saveGraphicsState()
+    let shadow = NSShadow()
+    shadow.shadowColor = color(0x5A0A2A, 0.5)
+    shadow.shadowBlurRadius = 28
+    shadow.set()
+    ink.setFill()
+    circle(radius).fill()
+    NSGraphicsContext.restoreGraphicsState()
+
+    for groove in stride(from: radius - 14, to: radius - 110, by: -9) {
+        color(0xFFFFFF, 0.07).setStroke()
+        let ring = circle(groove)
         ring.lineWidth = 1.5
         ring.stroke()
     }
+
+    // Light across the vinyl, left of the text.
+    NSGraphicsContext.saveGraphicsState()
+    circle(radius).addClip()
+    NSGradient(colors: [color(0xFFFFFF, 0), color(0xFFFFFF, 0.2), color(0xFFFFFF, 0)])!
+        .draw(from: NSPoint(x: 66, y: 62), to: NSPoint(x: 176, y: 22), options: [])
+    NSGraphicsContext.restoreGraphicsState()
+
+    color(0xFFFFFF, 0.14).setStroke()
+    let rim = circle(radius - 0.75)
+    rim.lineWidth = 1.5
+    rim.stroke()
+}
+
+func draw() {
+    color(0xF2477E).setFill()
+    NSRect(origin: .zero, size: size).fill()
+    drawRecord(centre: NSPoint(x: 330, y: -400), radius: 498)
 
     text("Drag Lockie into Applications", size: 22, weight: .bold, centreY: 58)
 
@@ -62,7 +89,8 @@ func draw() {
     arrow.stroke()
 
     // Needed for as long as releases are not notarised.
-    text("If macOS blocks Lockie: System Settings > Privacy & Security > Open Anyway", size: 12.5, weight: .medium, centreY: 350)
+    text("If macOS blocks Lockie, click Open Anyway in", size: 12.5, weight: .medium, color: .white, centreY: 346)
+    text("System Settings > Privacy & Security", size: 12.5, weight: .medium, color: .white, centreY: 365)
 }
 
 func render(scale: CGFloat, to path: String) throws {
