@@ -135,7 +135,7 @@ private struct LyricsSection: View {
     }
 }
 
-private enum SystemSettingsPage: String {
+enum SystemSettingsPage: String {
     case main = "x-apple.systempreferences:"
     case lockScreen = "x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension"
     case screenRecording = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"

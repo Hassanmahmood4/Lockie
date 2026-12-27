@@ -30,6 +30,17 @@ struct ClockSettingsPane: View {
                     .allowsHitTesting(false)
                     .accessibilityLabel("Preview")
                     .listRowInsets(EdgeInsets())
+
+                // A black preview needs a reason next to it.
+                if layout == .compact, services.wallpaper.isFileUnavailable, services.wallpaper.image == nil {
+                    HStack {
+                        Text("The file for this wallpaper was moved or deleted, so Lockie cannot show it. Choose it again from a file on your Mac, or see Wallpaper in General.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Open Wallpaper Settings") { SystemSettingsPage.wallpaper.open() }
+                    }
+                }
             }
 
             Section("Clock") {

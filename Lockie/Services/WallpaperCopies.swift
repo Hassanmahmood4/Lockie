@@ -10,8 +10,10 @@ import UniformTypeIdentifiers
 struct WallpaperCopies: Sendable {
     var folder = URL.cachesDirectory
         .appendingPathComponent("io.github.hassanmahmood4.lockie/Wallpaper", isDirectory: true)
-    /// Spaces can have different pictures, so more than one is kept.
-    var limit = 4
+    /// A copy may be the only one left: System Settings still offers pictures
+    /// whose files are gone. So many are kept, at about 0.5 to 2 MB each.
+    static let standardLimit = 30
+    var limit = standardLimit
 
     func save(_ image: CGImage, for original: URL) {
         let files = FileManager.default

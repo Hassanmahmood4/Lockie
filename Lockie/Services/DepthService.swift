@@ -97,7 +97,7 @@ struct DepthCutter: Sendable {
     var folder = URL.cachesDirectory
         .appendingPathComponent("io.github.hassanmahmood4.lockie/Depth", isDirectory: true)
     /// As many as `WallpaperCopies` keeps.
-    var limit = 4
+    var limit = WallpaperCopies.standardLimit
 
     private static let gridWidth = 256
 

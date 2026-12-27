@@ -178,3 +178,20 @@ struct LockScreenWindowTests {
         #expect(!window.isKeyWindow)
     }
 }
+
+struct WallpaperCopiesLimitTests {
+    /// Going back to an older picture must still find its copy.
+    @Test func keepsMoreThanAFewPictures() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let context = try #require(CGContext(
+            data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        let image = try #require(context.makeImage())
+        let copies = WallpaperCopies(folder: folder)
+        let pictures = (0..<10).map { URL(fileURLWithPath: "/gone/\($0).jpg") }
+        for picture in pictures { copies.save(image, for: picture) }
+        #expect(pictures.allSatisfy { FileManager.default.fileExists(atPath: copies.location(for: $0).path) })
+    }
+}
