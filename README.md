@@ -121,11 +121,11 @@ Swift 6 and SwiftUI, with AppKit for the windows. [TECH_STACK.md](TECH_STACK.md)
 
 - Weather data by [Open-Meteo](https://open-meteo.com)
 - Lyrics by [LRCLIB](https://lrclib.net)
-- Lock screen window by [SkyLightWindow](https://github.com/Lakr233/SkyLightWindow), MIT licence
+- Lock screen window by [SkyLightWindow](https://github.com/Lakr233/SkyLightWindow), [MIT licence](Lockie/ThirdPartyNotices.txt)
 - Inspired by Canopy and Ambient
 
 Lockie is not affiliated with Spotify or Apple.
 
 ## Licence
 
-[MIT](LICENSE)
+Lockie is free to use, but it is not open source. You may read the code here, but not change it or share your own version. See [LICENSE](LICENSE).

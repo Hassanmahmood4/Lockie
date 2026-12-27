@@ -1,6 +1,6 @@
 # Lockie
 
-Lockie is a native, open source Mac app. It puts a Spotify player and a customisable Liquid Glass clock on the lock screen, and shows the same views full-screen on the unlocked Mac.
+Lockie is a native Mac app. It puts a Spotify player and a customisable Liquid Glass clock on the lock screen, and shows the same views full-screen on the unlocked Mac.
 
 It is inspired by Canopy and Ambient. Match their quality, but never copy their layouts, assets, names or clock designs.
 
@@ -16,6 +16,7 @@ It is inspired by Canopy and Ambient. Match their quality, but never copy their 
 ### Git
 
 - One commit per finished step, with a short imperative title. Under it, say in a sentence or two what changed in the app and why.
+- The licence allows using the app and reading the code, not changing or sharing it. Do not call Lockie open source. Add the notice of any new dependency to `Lockie/ThirdPartyNotices.txt`.
 - No emojis in code, commits, the README or the interface.
 
 ## Stack
@@ -232,7 +233,7 @@ Items marked "undocumented" are not public API. Isolate each one in a single fil
 
 - Eight categories, 3 wallpapers each: Mountains, Ocean, Space, Cities, Wildlife, Botanical, Anime, Snowboard & Ski.
 - Choose every picture with Depth in mind: one clear, centred subject whose top reaches only the lower part of the clock (about 10-30% of its shape), calm space above it, and nothing important behind the player.
-- Landscape, ideally 5120 px wide or more. Only pictures we may redistribute in an open source app. Anime means original anime-style art, never characters or frames from existing shows.
+- Landscape, ideally 5120 px wide or more. Only pictures we may redistribute with a free app whose source is public. Anime means original anime-style art, never characters or frames from existing shows.
 - Still to decide: ship a hand-checked cut-out with each picture, and set the Mac's real wallpaper when one is chosen.
 
 ### Depth
