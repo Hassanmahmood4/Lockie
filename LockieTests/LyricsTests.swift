@@ -22,7 +22,9 @@ struct LyricsTests {
     @Test func wakesOnlyWhenTheLineChanges() {
         let now = Date(timeIntervalSince1970: 1000)
         var playback = SpotifyPlayback(state: .playing, track: nil, position: 12, positionDate: now)
-        #expect(song.changes(during: playback) == [now, now + 2.25, now + 7.75])
+        let waits = song.changes(during: playback).map { $0.timeIntervalSince(now) }
+        #expect(waits.count == 3 && waits[0] == 0)
+        #expect(abs(waits[1] - (2.5 - Lyrics.lead)) < 0.001 && abs(waits[2] - (8 - Lyrics.lead)) < 0.001)
         playback.state = .paused
         #expect(song.changes(during: playback) == [now])
     }
@@ -31,16 +33,16 @@ struct LyricsTests {
         for middle in [30.0, 60] {
             let heights: [Int: CGFloat] = [3: 30, 4: 60, 5: middle, 6: 30, 7: 60, 8: 30, 2: 30]
             let places = LyricsLinesView.places(heights: heights, current: 5, visible: 2, gap: 12, boxHeight: 206)
-            #expect(places[5] == .init(offset: 0, scale: 1, opacity: 1))
+            #expect(places[5] == .init(offset: 0, opacity: 1))
             // Upcoming lines are below, and the extra ones are hidden.
             #expect(places[6]!.offset < 0 && places[4]!.offset > 0)
             #expect(places[2]!.opacity == 0 && places[8]!.opacity == 0)
             for (index, place) in places where place.opacity > 0 && index != 5 {
-                #expect(abs(place.offset) + heights[index]! * 0.4 <= 103.5)
+                #expect(abs(place.offset) + heights[index]! / 2 <= 103.5)
             }
             for index in 2..<8 {
                 let upper = places[index]!, lower = places[index + 1]!
-                #expect(upper.offset - heights[index]! * upper.scale / 2 > lower.offset + heights[index + 1]! * lower.scale / 2)
+                #expect(upper.offset - heights[index]! / 2 > lower.offset + heights[index + 1]! / 2)
             }
         }
     }
@@ -49,13 +51,26 @@ struct LyricsTests {
         let song = Lyrics(trackID: "x", lines: (0..<20).map { LyricLine(time: Double($0), text: "Line \($0)") })
         let view = LyricsLinesView(frame: NSRect(x: 0, y: 0, width: 400, height: 206))
         let style = LyricsLinesView.Style(settings: LyricsSettings(), color: .white, scale: 1)
-        func moving() -> Int { view.layer!.sublayers!.filter { $0.animation(forKey: "position") != nil }.count }
+        func slides(_ layer: CALayer) -> [CASpringAnimation] {
+            (layer.animationKeys() ?? []).compactMap { layer.animation(forKey: $0) as? CASpringAnimation }.filter { $0.keyPath == "position" }
+        }
+        func isMoving(_ layer: CALayer) -> Bool { !slides(layer).isEmpty }
+        func moving() -> Int { view.layer!.sublayers!.filter { isMoving($0) }.count }
         view.show(song, current: 3, style: style, moves: true)
         #expect(view.layer!.sublayers!.count == 7 && moving() == 0)
         view.show(song, current: 4, style: style, moves: true)
         #expect(moving() == 7)
+        // Letters that change size look distorted on the way.
+        #expect(view.layer!.sublayers!.allSatisfy { CATransform3DIsIdentity($0.transform) })
+        // A spring that never bounces past its place, and ends by itself.
+        let slide = view.layer!.sublayers!.lazy.flatMap { slides($0) }.first
+        #expect(slide != nil && slide!.damping >= 2 * (slide!.stiffness * slide!.mass).squareRoot() - 0.001)
+        #expect(slide!.duration > 0.5 && slide!.duration < 3 && slide!.isAdditive)
+        // A quick next line joins the slide instead of replacing it.
+        view.show(song, current: 5, style: style, moves: true)
+        #expect(view.layer!.sublayers!.contains { slides($0).count == 2 })
         // The new line waits, hidden, without crossing the others.
-        let new = view.layer!.sublayers!.filter { $0.animation(forKey: "position") == nil }
+        let new = view.layer!.sublayers!.filter { !isMoving($0) }
         #expect(new.count == 1 && new[0].opacity == 0)
         view.show(song, current: 15, style: style, moves: true)
         #expect(view.layer!.sublayers!.count == 7 && moving() == 0)
@@ -63,11 +78,33 @@ struct LyricsTests {
         #expect(moving() == 0)
     }
 
-    @MainActor @Test func longLinesKeepToTwoRows() {
+    @MainActor @Test func keepsASteadyFrameRate() {
+        #expect(LyricsLinesView.frameRate(screen: 120) == 60)
+        #expect(LyricsLinesView.frameRate(screen: 60) == 60)
+        #expect(LyricsLinesView.frameRate(screen: 50) == 50)
+        #expect(LyricsLinesView.frameRate(screen: nil) == 60)
+    }
+
+    @MainActor @Test func longLinesWrapWithoutShrinking() {
         let style = LyricsLinesView.Style(settings: LyricsSettings(), color: .white, scale: 1)
         let short = LyricsLinesView.fitted("Short", style: style, width: 400).1
-        let long = LyricsLinesView.fitted(String(repeating: "many words ", count: 30), style: style, width: 400).1
-        #expect(short > 20 && long <= 2 * short + 2)
+        let (text, long) = LyricsLinesView.fitted(String(repeating: "many words ", count: 30), style: style, width: 400)
+        #expect(short > 20 && long > 2.5 * short && long <= 3 * short + 2)
+        #expect((text.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize == CGFloat(LyricsSettings().size))
+        for count in LyricsSettings.lineCounts {
+            var settings = LyricsSettings()
+            settings.lineCount = count
+            #expect(settings.boxSize.height >= long)
+        }
+        // A next line of three rows shows before its turn, at every size.
+        for size in stride(from: LyricsSettings.sizeRange.lowerBound, through: LyricsSettings.sizeRange.upperBound, by: 1) {
+            var settings = LyricsSettings()
+            settings.size = size
+            let style = LyricsLinesView.Style(settings: settings, color: .white, scale: 1)
+            let row = LyricsLinesView.fitted("Short", style: style, width: 400).1
+            let places = LyricsLinesView.places(heights: [0: row, 1: 3 * row], current: 0, visible: 2, gap: size * 0.5, boxHeight: settings.boxSize.height)
+            #expect(places[1]!.opacity > 0)
+        }
     }
 
     @Test func ignoresOtherRecordings() {

@@ -53,8 +53,9 @@ private struct LyricsLines: NSViewRepresentable {
 }
 
 /// Draws each line once, as a picture in its own layer. When the line changes,
-/// Core Animation slides, scales and fades those pictures in the window
-/// server, so Lockie itself does no work while they move.
+/// Core Animation slides and fades those pictures in the window server, so
+/// Lockie itself does no work while they move. They all keep one size: letters
+/// that grow or shrink look distorted on the way.
 final class LyricsLinesView: NSView {
     struct Style: Equatable {
         var settings: LyricsSettings
@@ -65,7 +66,6 @@ final class LyricsLinesView: NSView {
     struct Place: Equatable {
         /// Upwards from the middle of the view, to the middle of the line.
         var offset: CGFloat
-        var scale: CGFloat
         var opacity: Float
     }
 
@@ -74,8 +74,8 @@ final class LyricsLinesView: NSView {
         let height: CGFloat
     }
 
-    static let smallScale: CGFloat = 0.8
-    static let duration: CFTimeInterval = 0.55
+    /// How long the slide takes to feel finished; the last bit settles softly.
+    static let response: CGFloat = 0.75
     /// Room in the pictures for the soft shadow.
     private static let padding: CGFloat = 16
 
@@ -86,6 +86,8 @@ final class LyricsLinesView: NSView {
     private var drawnSize = CGSize.zero
     private var drawnPixels: CGFloat = 0
     private var moves = false
+    /// Gives each slide its own name, so a new one does not replace the last.
+    private var slides = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -175,18 +177,17 @@ final class LyricsLinesView: NSView {
     /// hidden, so they never cover anything else.
     static func places(heights: [Int: CGFloat], current: Int, visible: Int, gap: CGFloat, boxHeight: CGFloat) -> [Int: Place] {
         guard let middle = heights[current] else { return [:] }
-        var result = [current: Place(offset: 0, scale: 1, opacity: 1)]
+        var result = [current: Place(offset: 0, opacity: 1)]
         for direction in [1, -1] {
             var edge = middle / 2
             var index = current + direction
-            while let full = heights[index] {
-                let height = full * smallScale
+            while let height = heights[index] {
                 let offset = edge + gap + height / 2
                 edge = offset + height / 2
                 let distance = abs(index - current)
                 let fits = distance <= visible && edge <= boxHeight / 2 + 0.5
                 result[index] = Place(
-                    offset: CGFloat(-direction) * offset, scale: smallScale,
+                    offset: CGFloat(-direction) * offset,
                     opacity: fits ? (distance == 1 ? 0.45 : 0.28) : 0
                 )
                 index += direction
@@ -196,62 +197,69 @@ final class LyricsLinesView: NSView {
     }
 
     private func move(_ layer: CALayer, to place: Place, animated: Bool) {
-        let position = CGPoint(x: anchorX * bounds.width, y: bounds.midY + place.offset)
-        let transform = CATransform3DMakeScale(place.scale, place.scale, 1)
+        // Rests on whole pixels, so the text stays sharp.
+        let half = layer.bounds.height / 2
+        let position = CGPoint(x: bounds.midX, y: wholePixels(bounds.midY + place.offset - half) + half)
         if animated {
-            // From where it is seen now, in case the last move is not over.
-            let seen = layer.presentation() ?? layer
-            animate(layer, "position", from: NSValue(point: seen.position), to: NSValue(point: position))
-            animate(layer, "transform", from: NSValue(caTransform3D: seen.transform), to: NSValue(caTransform3D: transform))
-            animate(layer, "opacity", from: seen.opacity, to: place.opacity)
+            let old = layer.position
+            animate(layer, "position", from: NSValue(point: CGPoint(x: old.x - position.x, y: old.y - position.y)), to: NSValue(point: .zero))
+            animate(layer, "opacity", from: layer.opacity - place.opacity, to: Float(0))
         } else {
             layer.removeAllAnimations()
         }
         layer.position = position
-        layer.transform = transform
         layer.opacity = place.opacity
     }
 
+    /// Adds the way still to go on top of the new place. A slide that starts
+    /// before the last one is over blends with it, instead of stopping first.
     private func animate(_ layer: CALayer, _ key: String, from: Any, to: Any) {
-        let animation = CABasicAnimation(keyPath: key)
+        // A spring without bounce. It spreads the movement evenly over the
+        // frames, where a steep curve made the lines seem to jump.
+        let animation = CASpringAnimation(keyPath: key)
+        let frequency = 2 * CGFloat.pi / Self.response
+        animation.mass = 1
+        animation.stiffness = frequency * frequency
+        animation.damping = 2 * frequency
+        animation.isAdditive = true
         animation.fromValue = from
         animation.toValue = to
-        animation.duration = Self.duration
-        // Starts softly and settles slowly.
-        animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.35, 0, 0.1, 1)
-        // Smooth, without asking a 120 Hz display for every frame.
-        animation.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-        layer.add(animation, forKey: key)
+        animation.duration = animation.settlingDuration
+        let rate = Self.frameRate(screen: (window?.screen ?? .main)?.maximumFramesPerSecond)
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        slides += 1
+        layer.add(animation, forKey: "\(key) \(slides)")
+    }
+
+    /// 60 frames a second, also on a 120 Hz screen. There, macOS could not
+    /// always draw all 120, and dropping to 80 for one slide looked worse than
+    /// a steady 60.
+    static func frameRate(screen: Int?) -> Float {
+        guard let screen, screen > 0 else { return 60 }
+        return Float(min(screen, 60))
     }
 
     // MARK: Drawing
 
-    private var anchorX: CGFloat {
-        switch style?.settings.alignment ?? .left {
-        case .left: 0
-        case .centre: 0.5
-        case .right: 1
-        }
-    }
+    private func wholePixels(_ length: CGFloat) -> CGFloat { (length * pixels).rounded() / pixels }
 
     private func draw(_ text: String, style: Style) -> Row {
         let width = bounds.width
         let (string, height) = Self.fitted(text, style: style, width: width)
-        let pad = Self.padding * style.scale
-        let size = CGSize(width: width + 2 * pad, height: height + 2 * pad)
+        let pad = wholePixels(Self.padding * style.scale)
+        // Whole pixels, or the picture would be stretched to fit its layer.
+        let size = CGSize(width: wholePixels(width + 2 * pad), height: wholePixels(height + 2 * pad))
 
         let layer = CALayer()
         layer.contentsScale = pixels
         layer.bounds = CGRect(origin: .zero, size: size)
-        // Scales from the side the text is aligned to.
-        layer.anchorPoint = CGPoint(x: (pad + anchorX * width) / size.width, y: 0.5)
         layer.contents = picture(string, size: size, inset: pad, height: height, width: width)
         return Row(layer: layer, height: height)
     }
 
     private func picture(_ string: NSAttributedString, size: CGSize, inset: CGFloat, height: CGFloat, width: CGFloat) -> CGImage? {
         guard let context = CGContext(
-            data: nil, width: Int((size.width * pixels).rounded(.up)), height: Int((size.height * pixels).rounded(.up)),
+            data: nil, width: Int((size.width * pixels).rounded()), height: Int((size.height * pixels).rounded()),
             bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else { return nil }
@@ -263,7 +271,8 @@ final class LyricsLinesView: NSView {
         return context.makeImage()
     }
 
-    /// At most two rows. Longer lines get smaller text, then an ellipsis.
+    /// Always the same text size. Long lines wrap, up to three rows, then end
+    /// with an ellipsis.
     static func fitted(_ text: String, style: Style, width: CGFloat) -> (NSAttributedString, CGFloat) {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = switch style.settings.alignment {
@@ -276,17 +285,13 @@ final class LyricsLinesView: NSView {
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.3)
         shadow.shadowBlurRadius = 6 * style.scale
 
-        var result = (NSAttributedString(), CGFloat(0))
-        for factor in [1, 0.9, 0.8, 0.7, 0.6] {
-            let font = NSFont.systemFont(ofSize: style.settings.size * style.scale * factor, weight: .bold)
-            let string = NSAttributedString(string: text, attributes: [
-                .font: font, .foregroundColor: style.color, .paragraphStyle: paragraph, .shadow: shadow,
-            ])
-            let height = string.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin).height.rounded(.up)
-            let twoRows = (2 * (font.ascender - font.descender + font.leading)).rounded(.up) + 1
-            result = (string, min(height, twoRows))
-            if height <= twoRows { break }
-        }
-        return result
+        let font = NSFont.systemFont(ofSize: style.settings.size * style.scale, weight: .bold)
+        let string = NSAttributedString(string: text, attributes: [
+            .font: font, .foregroundColor: style.color, .paragraphStyle: paragraph, .shadow: shadow,
+        ])
+        let height = string.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin).height.rounded(.up)
+        // AppKit lays rows out at whole heights.
+        let most = CGFloat(LyricsSettings.mostRows) * (font.ascender - font.descender + font.leading).rounded()
+        return (string, min(height, most))
     }
 }

@@ -13,7 +13,7 @@ struct Lyrics: Codable, Equatable, Sendable {
     var lines: [LyricLine]
 
     /// Lines start to move this much early, so they arrive as they are sung.
-    static let lead: TimeInterval = 0.25
+    static let lead: TimeInterval = 0.35
 
     /// A blank before the first and after the last line, and a note while
     /// nobody sings.
@@ -88,7 +88,7 @@ enum LyricsColor: String, Codable, CaseIterable, Identifiable, Sendable {
 
 /// How the lyrics look. Where they sit is part of `BigViewPlacement`.
 struct LyricsSettings: Codable, Equatable, Sendable {
-    /// The current line's text size, in design points. The others are smaller.
+    /// The text size, in design points. The current line is only brighter.
     var size: Double = 25
     var lineCount = 5
     var alignment = LyricsAlignment.left
@@ -96,6 +96,8 @@ struct LyricsSettings: Codable, Equatable, Sendable {
 
     static let sizeRange: ClosedRange<Double> = 16...40
     static let lineCounts = [1, 3, 5]
+    /// A long line wraps to at most this many rows.
+    static let mostRows = 3
 
     func clamped() -> LyricsSettings {
         var copy = self
@@ -104,9 +106,11 @@ struct LyricsSettings: Codable, Equatable, Sendable {
         return copy
     }
 
-    /// The box, in design points: room for a current line of two rows.
+    /// The box, in design points: room for a current line of two rows with
+    /// the others around it, and always for one of three rows. With five
+    /// lines, a next line of three rows fits too.
     /// Narrow enough to fit beside the largest artwork.
     var boxSize: CGSize {
-        CGSize(width: (size * 16).clamped(to: 320...460), height: (size * (2.4 + 1.46 * Double(lineCount - 1))).rounded(.up))
+        CGSize(width: (size * 16).clamped(to: 320...460), height: (size * max(2.4 + 1.75 * Double(lineCount - 1), 1.2 * Double(Self.mostRows))).rounded(.up))
     }
 }
