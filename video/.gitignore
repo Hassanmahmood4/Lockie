@@ -1,0 +1,9 @@
+.hyperframes/
+.media/
+renders/
+node_modules/
+.thumbnails/
+.waveform-cache/
+
+# Catalog music: not ours to redistribute in the repo (see assets/bgm/CREDITS.md)
+assets/bgm/*.wav
