@@ -167,8 +167,7 @@ struct AmbientView: View {
                 WallpaperView(wallpaper: services.wallpaper)
             }
             // The Big View: the artwork blurred across the whole screen, on
-            // the lock screen too (the user's choice), with the glow drawn
-            // with the players on top.
+            // the lock screen too.
             if let artwork = bigView?.artwork {
                 // Lightest where the big artwork sits.
                 ArtworkBackground(image: spotify.artwork, focus: UnitPoint(
@@ -206,11 +205,6 @@ struct AmbientView: View {
             ZStack(alignment: .top) {
                 if let bigView {
                     let side = bigView.artwork.width
-                    let glow = side * AmbientLayout.glowScale * scale
-
-                    ArtworkGlow(image: spotify.artwork, diameter: glow)
-                        .offset(x: bigView.artwork.midX * scale, y: bigView.artwork.midY * scale - glow / 2)
-                        .transition(.opacity)
 
                     LargeArtwork(
                         spotify: spotify,

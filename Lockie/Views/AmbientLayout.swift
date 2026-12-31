@@ -32,10 +32,8 @@ struct AmbientLayout: Equatable, Sendable {
     static let fullPanelTop: CGFloat = 552
     /// The Big View's blurred background is dimmed less around the artwork
     /// and more towards the edges of the screen.
-    static let backgroundCentreDim: Double = 0.18
-    static let backgroundEdgeDim: Double = 0.55
-    /// The artwork's glow, as a multiple of the artwork's side.
-    static let glowScale: CGFloat = 2.4
+    static let backgroundCentreDim: Double = 0.30
+    static let backgroundEdgeDim: Double = 0.62
 
     let size: CGSize
 
