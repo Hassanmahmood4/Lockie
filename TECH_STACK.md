@@ -150,4 +150,4 @@ Spikes/LockScreenTest/      throwaway app from step 1 that proved the lock scree
 
 ## Status
 
-Version 0.1.1 is released on GitHub, and build order steps 1 to 10 are done. Remaining: a signed and notarised download, which needs a paid Apple Developer account. Featured wallpapers are planned for a later version. See `CLAUDE.md`.
+Version 0.1.2 is released on GitHub, and build order steps 1 to 10 are done. Remaining: a signed and notarised download, which needs a paid Apple Developer account. Featured wallpapers are planned for a later version. See `CLAUDE.md`.
