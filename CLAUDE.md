@@ -45,7 +45,7 @@ xcodebuild -project Lockie.xcodeproj -scheme Lockie -derivedDataPath build test
 open build/Build/Products/Debug/Lockie.app
 ```
 
-`Tools/make-dmg.sh` builds the release and packages `build/release/Lockie.dmg` (`--app-only` skips the disk image). It signs ad hoc unless `DEVELOPER_ID` is set, never with the development certificate, whose signature shows its owner's email. Release work happens on the `release` branch.
+`Tools/make-dmg.sh` builds the release and packages `build/release/Lockie.dmg` (`--app-only` skips the disk image). It signs ad hoc unless `DEVELOPER_ID` is set, never with the development certificate, whose signature shows its owner's email. Release work (packaging, signing, notarising, publishing) happens on the `release` branch. Everything else, such as fixes, improvements and upkeep, happens on the `maintenance` branch.
 
 ## Structure
 
